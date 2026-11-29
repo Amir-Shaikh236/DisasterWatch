@@ -1228,4 +1228,48 @@ test.describe.serial('Logout Functionality, Verification and Session Termination
 
     });
 
+    test('User can Log in again after logout with completely new Session data', async ({ page }) => {
+        await expect(page).toHaveURL(/\/dashboard$/)
+
+        const localStore = await page.evaluate(() => localStorage.getItem('DisasterWatch_Hint'))
+        expect(localStore).toBeDefined()
+
+        const refreshCookie = (
+            await page.context().cookies(`${backendBaseURL}/api/auth/refresh`)
+        ).find(({ name }) => name === 'refreshToken');
+        expect(refreshCookie).toBeDefined()
+
+        const MenuBtn = page.getByRole('button', { name: /Admin User/i })
+        await expect(MenuBtn).toBeVisible();
+        await MenuBtn.click();
+
+        const LogOutBtn = page.getByRole('menuitem', { name: /Log Out/i })
+        await LogOutBtn.click()
+
+        await expect(page.getByText(/Logged Out Successfully/i)).toBeVisible();
+        await expect(page).toHaveURL('/');
+
+        const remainingRefreshCookie = (
+            await page.context().cookies(`${backendBaseURL}/api/auth/refresh`)
+        ).find(({ name }) => name === 'refreshToken');
+
+        expect(localStore).toBeNull()
+        expect(remainingRefreshCookie).toBeUndefined()
+
+        await page.getByLabel(/email/i).fill(testUser.email);
+        await page.getByLabel('Password', { exact: true }).fill(testUser.password);
+        await page.getByRole('button', { name: 'Login', exact: true }).click();
+        await expect(page).toHaveURL(/\/dashboard$/)
+
+        expect(localStore).toBeNull()
+        const newCookie = (
+            await page.context().cookies(`${backendBaseURL}/api/auth/refresh`)
+        ).find(({ name }) => name === 'refreshToken');
+        expect(newCookie).toBeDefined()
+
+        // Completely new TOKEN
+        expect(remainingRefreshCookie).not.toEqual(newCookie)
+
+    });
+
 });
