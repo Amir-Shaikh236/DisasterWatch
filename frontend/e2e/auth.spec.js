@@ -1149,4 +1149,39 @@ test.describe.serial('Logout Functionality, Verification and Session Termination
 
     });
 
+    test('Logout failure is handled', async ({ page }) => {
+        await expect(page).toHaveURL(/\/dashboard$/)
+        await page.goto('/reports')
+        await expect(page).toHaveURL(/\/reports$/)
+
+        const MenuBtn = page.getByRole('button', { name: /Admin User/i })
+        await expect(MenuBtn).toBeVisible();
+        await MenuBtn.click();
+
+        const LogOutBtn = page.getByRole('menuitem', { name: /Log Out/i })
+        await expect(LogOutBtn).toBeVisible();
+
+        const logoutRequest = page.waitForResponse(response =>
+            response.url().includes('/api/auth/logout')
+        )
+
+        await page.route('**/api/auth/logout', async route => {
+            route.fulfill({
+                status: 500,
+                contentType: 'application/json',
+                body: JSON.stringify({
+                    message: 'Logout failed due to server error',
+                }),
+            });
+        });
+
+        await LogOutBtn.click()
+
+        const logoutResponse = await logoutRequest;
+        expect(logoutResponse.status()).toBe(500)
+        await expect(page.getByText(/Logout failed due to server error/i)).toBeVisible();
+        await expect(page).toHaveURL('/');
+
+    });
+
 });
