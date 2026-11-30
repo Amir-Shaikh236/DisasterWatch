@@ -1,5 +1,4 @@
 /* eslint-disable */
-
 import { expect, test } from "@playwright/test";
 const backendBaseURL = (process.env.VITE_API_URL || 'http://localhost:5000').replace(/\/$/, '');
 
@@ -72,4 +71,19 @@ test.describe.serial('Dashboard Access and Functionality', () => {
         await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15000 });
     });
 
-})
+    test('Verifying Dashboard Interactive Fields and Accessibilities', async ({ page }) => {
+
+        expect(page).toHaveURL(/\/dashboard$/)
+
+        expect(page.getByRole('heading', { name: /Dashboard/i })).toBeVisible()
+        expect(page.getByRole('button', { name: /submit report/i })).toBeVisible()
+        expect(page.getByRole('button', { name: /Image Analyzer/i })).toBeVisible()
+
+        expect(page.getByText(/Total Alerts with Reports/i)).toBeVisible()
+        expect(page.getByText('Total Alerts', { exact: true })).toBeVisible()
+        expect(page.getByText('Critical Alerts', { exact: true })).toBeVisible()
+        expect(page.getByRole('heading', { name: /critical Alert Near You/i })).toBeVisible()
+
+    });
+
+});
