@@ -86,4 +86,50 @@ test.describe.serial('Dashboard Access and Functionality', () => {
 
     });
 
+    test('Image Analyzer Workflow and response', async ({ page }) => {
+        await expect(page).toHaveURL(/\/dashboard$/)
+        await expect(page.getByRole('heading', { name: /Dashboard/i })).toBeVisible()
+
+        const analyzerBtn = page.getByRole('button', { name: /Image Analyzer/i })
+        await expect(analyzerBtn).toBeVisible()
+        await analyzerBtn.click();
+
+        await expect(page.getByText(/Advanced Image Analysis/i)).toBeVisible()
+
+        const imgUpload = page.getByRole('button', { name: /choose image/i })
+        await expect(imgUpload).toBeVisible()
+        await page.getByLabel('Image to analyze').setInputFiles({
+            name: 'test-img.png',
+            mimeType: 'image/png',
+            buffer: Buffer.from('mock image content'),
+        })
+
+        await expect(page.getByRole('img', { name: 'Preview' })).toBeVisible()
+
+        await page.route('**/api/ai/analyze-image', route => route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({
+                analysis: {
+                    isDisaster: false,
+                    description: 'No disaster indicators detected.',
+                    confidence: 0.95,
+                },
+            }),
+        }));
+
+        const analyzeButton = page.getByRole('button', { name: /Analyze Image/i })
+        await expect(analyzeButton).toBeVisible()
+        const analysisResponsePromise = page.waitForResponse(response =>
+            response.url().includes('/api/ai/analyze-image')
+        )
+        await analyzeButton.click()
+
+        const analysisResponse = await analysisResponsePromise
+        expect(analysisResponse.status()).toBe(200)
+        await expect(page.getByText('AI Analysis Results')).toBeVisible()
+        await expect(page.getByText('No Disaster Detected')).toBeVisible()
+        await expect(page.getByText('No disaster indicators detected.')).toBeVisible()
+    });
+
 });
