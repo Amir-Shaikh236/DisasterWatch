@@ -73,16 +73,16 @@ test.describe.serial('Dashboard Access and Functionality', () => {
 
     test('Verifying Dashboard Interactive Fields and Accessibilities', async ({ page }) => {
 
-        expect(page).toHaveURL(/\/dashboard$/)
+        await expect(page).toHaveURL(/\/dashboard$/)
 
-        expect(page.getByRole('heading', { name: /Dashboard/i })).toBeVisible()
-        expect(page.getByRole('button', { name: /submit report/i })).toBeVisible()
-        expect(page.getByRole('button', { name: /Image Analyzer/i })).toBeVisible()
+        await expect(page.getByRole('heading', { name: /Dashboard/i })).toBeVisible()
+        await expect(page.getByRole('button', { name: /submit report/i })).toBeVisible()
+        await expect(page.getByRole('button', { name: /Image Analyzer/i })).toBeVisible()
 
-        expect(page.getByText(/Total Alerts with Reports/i)).toBeVisible()
-        expect(page.getByText('Total Alerts', { exact: true })).toBeVisible()
-        expect(page.getByText('Critical Alerts', { exact: true })).toBeVisible()
-        expect(page.getByRole('heading', { name: /critical Alert Near You/i })).toBeVisible()
+        await expect(page.getByText(/Total Alerts with Reports/i)).toBeVisible()
+        await expect(page.getByText('Total Alerts', { exact: true })).toBeVisible()
+        await expect(page.getByText('Critical Alerts', { exact: true })).toBeVisible()
+        await expect(page.getByRole('heading', { name: /critical Alert Near You/i })).toBeVisible()
 
     });
 
