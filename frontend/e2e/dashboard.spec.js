@@ -178,7 +178,7 @@ test.describe.serial('Dashboard Access and Functionality', () => {
         await expect(page.getByRole('heading', { name: /AI Analysis Results/i })).toBeVisible()
         await expect(page.getByText('Potential Disaster Detected', { exact: true })).toBeVisible()
         await expect(page.getByText('high', { exact: true })).toBeVisible()
-        await expect(page.getByText(/Disaster Type/i)).toBeVisible()
+        await expect(page.getByText('Disaster Type', { exact: true })).toBeVisible()
         await expect(page.getByText('flood', { exact: true })).toBeVisible()
     });
 
