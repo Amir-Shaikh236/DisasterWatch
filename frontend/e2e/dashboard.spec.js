@@ -159,6 +159,7 @@ test.describe.serial('Dashboard Access and Functionality', () => {
                 analysis: {
                     isDisaster: true,
                     disasterType: 'flood',
+                    severity: 'high',
                     description: 'potential disaster detected',
                     confidence: 0.95,
                 },
@@ -176,9 +177,9 @@ test.describe.serial('Dashboard Access and Functionality', () => {
         expect(analysisResponse.status()).toBe(200)
         await expect(page.getByRole('heading', { name: /AI Analysis Results/i })).toBeVisible()
         await expect(page.getByText('Potential Disaster Detected', { exact: true })).toBeVisible()
-        await expect(page.getByText(/Severity/i)).toBeVisible()
-        await expect(page.getByText(/Flood/i)).toBeVisible()
+        await expect(page.getByText('high', { exact: true })).toBeVisible()
         await expect(page.getByText(/Disaster Type/i)).toBeVisible()
+        await expect(page.getByText('flood', { exact: true })).toBeVisible()
     });
 
 });
