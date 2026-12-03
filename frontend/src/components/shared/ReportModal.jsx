@@ -117,8 +117,8 @@ export default function ReportModal({ isOpen, onClose }) {
             handleClose();
             navigate('/alerts')
 
-        } catch {
-            toast.error("Failed to submit report. Please try again.");
+        } catch (error) {
+            toast.error(`${error.response?.data?.message}` || "Failed to submit report. Please try again.");
 
         } finally {
             setIsSubmitting(false);
