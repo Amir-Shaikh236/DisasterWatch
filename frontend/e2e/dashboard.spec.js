@@ -182,4 +182,88 @@ test.describe.serial('Dashboard Access and Functionality', () => {
         await expect(page.getByText('flood', { exact: true })).toBeVisible()
     });
 
+    test('Gemini Failure: Image Analyzer Workflow and response', async ({ page }) => {
+        await expect(page).toHaveURL(/\/dashboard$/)
+        await expect(page.getByRole('heading', { name: /Dashboard/i })).toBeVisible()
+
+        const analyzerBtn = page.getByRole('button', { name: /Image Analyzer/i })
+        await expect(analyzerBtn).toBeVisible()
+        await analyzerBtn.click();
+
+        await expect(page.getByText(/Advanced Image Analysis/i)).toBeVisible()
+
+        const imgUpload = page.getByRole('button', { name: /choose image/i })
+        await expect(imgUpload).toBeVisible()
+        await page.getByLabel('Image to analyze').setInputFiles({
+            name: 'test-img.png',
+            mimeType: 'image/png',
+            buffer: Buffer.from('mock image content'),
+        })
+
+        await expect(page.getByRole('img', { name: 'Preview' })).toBeVisible()
+
+        await page.route('**/api/ai/analyze-image', route => route.fulfill({
+            status: 503,
+            contentType: 'application/json',
+            body: JSON.stringify({
+                message: 'AI analysis is temporarily unavailable. Please try again in a minute.',
+            }),
+        }));
+
+        const analyzeButton = page.getByRole('button', { name: /Analyze Image/i })
+        await expect(analyzeButton).toBeVisible()
+        const analysisResponsePromise = page.waitForResponse(response =>
+            response.url().includes('/api/ai/analyze-image')
+        )
+        await analyzeButton.click()
+
+        const analysisResponse = await analysisResponsePromise
+        expect(analysisResponse.status()).toBe(503)
+        await expect(page.getByText(/AI analysis is temporarily unavailable. Please try again in a minute./i)).toBeVisible()
+        await expect(page.getByRole('button', { name: /Analyze Image/i })).toBeVisible()
+        await expect(page.getByText(/AI Analysis Results/i)).toHaveCount(0)
+    });
+
+    test('Server Failure: Image Analyzer Workflow and response', async ({ page }) => {
+        await expect(page).toHaveURL(/\/dashboard$/)
+        await expect(page.getByRole('heading', { name: /Dashboard/i })).toBeVisible()
+
+        const analyzerBtn = page.getByRole('button', { name: /Image Analyzer/i })
+        await expect(analyzerBtn).toBeVisible()
+        await analyzerBtn.click();
+
+        await expect(page.getByText(/Advanced Image Analysis/i)).toBeVisible()
+
+        const imgUpload = page.getByRole('button', { name: /choose image/i })
+        await expect(imgUpload).toBeVisible()
+        await page.getByLabel('Image to analyze').setInputFiles({
+            name: 'test-img.png',
+            mimeType: 'image/png',
+            buffer: Buffer.from('mock image content'),
+        })
+
+        await expect(page.getByRole('img', { name: 'Preview' })).toBeVisible()
+
+        await page.route('**/api/ai/analyze-image', route => route.fulfill({
+            status: 500,
+            contentType: 'application/json',
+            body: JSON.stringify({
+                message: 'Server Failed to Proceed. Try Again!',
+            }),
+        }));
+
+        const analyzeButton = page.getByRole('button', { name: /Analyze Image/i })
+        await expect(analyzeButton).toBeVisible()
+        const analysisResponsePromise = page.waitForResponse(response =>
+            response.url().includes('/api/ai/analyze-image')
+        )
+        await analyzeButton.click()
+
+        const analysisResponse = await analysisResponsePromise
+        expect(analysisResponse.status()).toBe(500)
+        await expect(page.getByText(/Server Failed to Proceed. Try Again!/i)).toBeVisible()
+        await expect(page.getByRole('button', { name: /Analyze Image/i })).toBeVisible()
+        await expect(page.getByText(/AI Analysis Results/i)).toHaveCount(0)
+    });
+
 });
