@@ -266,4 +266,41 @@ test.describe.serial('Dashboard Access and Functionality', () => {
         await expect(page.getByText(/AI Analysis Results/i)).toHaveCount(0)
     });
 
+    test('Accessibility: Report Dialog Interactive and accessible fields', async ({ page }) => {
+        await expect(page).toHaveURL(/\/dashboard$/)
+        await expect(page.getByRole('heading', { name: /Dashboard/i })).toBeVisible()
+
+        const analyzerBtn = page.getByRole('button', { name: /submit Report/i })
+        await expect(analyzerBtn).toBeVisible()
+        await analyzerBtn.click();
+
+        await expect(page.getByRole('heading', { name: /submit disaster report/i })).toBeVisible()
+
+        const disasterType = page.getByRole('combobox', { name: /disaster Type/i });
+        await expect(disasterType).toBeVisible();
+
+        const description = page.getByLabel(/Description/i);
+        await expect(description).toBeVisible()
+
+        const location = page.getByLabel(/location/i)
+        await expect(location).toBeVisible();
+
+        const submitBtn = page.getByRole('button', { name: /submit/i })
+        await expect(submitBtn).toBeVisible()
+
+        const cancelBtn = page.getByRole('button', { name: /cancel/i })
+        await expect(cancelBtn).toBeVisible();
+
+        const resetBtn = page.getByRole('button', { name: /reset/i })
+        await expect(resetBtn).toBeVisible();
+
+        await page.getByLabel(/report images/i).setInputFiles({
+            name: 'test-img.png',
+            mimeType: 'image/png',
+            buffer: Buffer.from('mock image content'),
+        });
+
+        await expect(page.getByText(/test-img.png/i)).toBeVisible()
+    });
+
 });
