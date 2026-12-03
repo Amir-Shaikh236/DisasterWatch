@@ -261,7 +261,7 @@ test.describe.serial('Dashboard Access and Functionality', () => {
 
         const analysisResponse = await analysisResponsePromise
         expect(analysisResponse.status()).toBe(500)
-        await expect(page.getByText(/Server Failed to Proceed! Try Again/i)).toBeVisible()
+        await expect(page.getByText(/Server Failed to Proceed. Try Again!/i)).toBeVisible()
         await expect(page.getByRole('button', { name: /Analyze Image/i })).toBeVisible()
         await expect(page.getByText(/AI Analysis Results/i)).toHaveCount(0)
     });
