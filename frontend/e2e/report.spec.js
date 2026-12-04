@@ -1,0 +1,445 @@
+/* eslint-disable */
+import { expect, test } from "@playwright/test";
+const backendBaseURL = (process.env.VITE_API_URL || 'http://localhost:5000').replace(/\/$/, '');
+
+let testUser;
+
+const clearAll = async (request) => {
+    const loginResponse = await request.post(`${backendBaseURL}/api/auth/login`, {
+        data: { email: testUser.email, password: testUser.password },
+        failOnStatusCode: false,
+    });
+
+    if (loginResponse.status() !== 200) return;
+
+    const { accessToken } = await loginResponse.json();
+    const deleteResponse = await request.post(`${backendBaseURL}/api/auth/user/delete`, {
+        data: { email: testUser.email },
+        headers: { Authorization: `Bearer ${accessToken}` },
+        failOnStatusCode: false,
+    });
+
+    if (![200, 404].includes(deleteResponse.status())) {
+        throw new Error(`Failed to delete E2E test user: ${deleteResponse.status()} ${await deleteResponse.text()}`);
+    }
+};
+
+test.describe.serial('Dashboard Access and Functionality', () => {
+
+    test.beforeAll(async ({ request }) => {
+
+        testUser = {
+            email: `e2e.login.${test.info().project.name}.${test.info().workerIndex}.${Date.now()}@disasterwatch.io`,
+            password: 'SecurePassword123!',
+            firstName: 'Admin',
+            lastName: 'User'
+        };
+
+        await clearAll(request);
+
+        const registerResponse = await request.post(`${backendBaseURL}/api/auth/register`, {
+            data: testUser,
+            failOnStatusCode: false,
+        });
+
+        if (![201, 403].includes(registerResponse.status())) {
+            throw new Error(`Failed to create E2E test user: ${registerResponse.status()} ${await registerResponse.text()}`);
+        }
+    });
+
+    test.afterAll(async ({ request }) => {
+        await clearAll(request)
+    });
+
+    test.beforeEach(async ({ page }) => {
+        const loginResponsePromise = page.waitForResponse(response =>
+            response.url().includes('/api/auth/login')
+        );
+
+        await page.context().clearCookies();
+        await page.goto('/');
+
+        await page.getByLabel(/email/i).fill(testUser.email);
+        await page.getByLabel('Password', { exact: true }).fill(testUser.password);
+        await page.getByRole('button', { name: 'Login', exact: true }).click();
+
+        const loginResponse = await loginResponsePromise;
+        if (loginResponse.status() !== 200) {
+            throw new Error(`Settings login failed: ${loginResponse.status()} ${await loginResponse.text()}`);
+        }
+
+        await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15000 });
+        await page.goto('/reports');
+    });
+
+    test('Verifying Report Interactive Fields and Accessibilities', async ({ page }) => {
+
+        await expect(page).toHaveURL(/\/reports$/)
+
+        await expect(page.getByRole('heading', { name: /Your Reports/i })).toBeVisible()
+        await expect(page.getByRole('button', { name: /submit report/i })).toBeVisible()
+
+        await expect(page.getByText(/Total Reports/i)).toBeVisible()
+        await expect(page.getByText('Verified Reports', { exact: true })).toBeVisible()
+        await expect(page.getByText('Unverified Reports', { exact: true })).toBeVisible()
+        await expect(page.getByText('Under Investigation', { exact: true })).toBeVisible()
+
+    });
+
+    test('Accessibility: Report Dialog Interactive and accessible fields', async ({ page }) => {
+        await expect(page).toHaveURL(/\/reports$/)
+        await expect(page.getByRole('heading', { name: /Your Reports/i })).toBeVisible()
+
+        const analyzerBtn = page.getByRole('button', { name: /submit Report/i })
+        await expect(analyzerBtn).toBeVisible()
+        await analyzerBtn.click();
+
+        await expect(page.getByRole('heading', { name: /submit disaster report/i })).toBeVisible()
+
+        const disasterType = page.getByRole('combobox', { name: /disaster Type/i });
+        await expect(disasterType).toBeVisible();
+
+        const description = page.getByLabel(/Description/i);
+        await expect(description).toBeVisible()
+
+        const location = page.getByLabel(/location/i)
+        await expect(location).toBeVisible();
+
+        const submitBtn = page.getByRole('button', { name: /submit/i })
+        await expect(submitBtn).toBeVisible()
+
+        const cancelBtn = page.getByRole('button', { name: /cancel/i })
+        await expect(cancelBtn).toBeVisible();
+
+        const resetBtn = page.getByRole('button', { name: /reset/i })
+        await expect(resetBtn).toBeVisible();
+
+        await page.getByLabel(/report images/i).setInputFiles({
+            name: 'test-img.png',
+            mimeType: 'image/png',
+            buffer: Buffer.from('mock image content'),
+        });
+
+        await expect(page.getByText(/test-img.png/i)).toBeVisible()
+    });
+
+    test('Success: Report Analyzer WorkFlow and Response', async ({ page }) => {
+
+        await page.route('https://maps.googleapis.com/maps/api/js**', route => route.fulfill({
+            contentType: 'application/javascript',
+            body: `
+                google.maps.importLibrary = async (libraryName) => {
+                    if (libraryName !== 'places') return {};
+                    return {
+                        AutocompleteSessionToken: class {},
+                        AutocompleteSuggestion: {
+                            fetchAutocompleteSuggestions: async () => ({
+                                suggestions: [{
+                                    placePrediction: {
+                                        placeId: 'test-place-id',
+                                        mainText: { toString: () => 'Katraj' },
+                                        secondaryText: { toString: () => 'Pune, Maharashtra' },
+                                        toPlace: () => ({
+                                            fetchFields: async () => {},
+                                            id: 'test-place-id',
+                                            displayName: 'Katraj',
+                                            formattedAddress: 'Katraj, Pune, Maharashtra',
+                                            location: {
+                                                lat: () => 18.45,
+                                                lng: () => 73.86,
+                                            },
+                                        }),
+                                    },
+                                }],
+                            }),
+                        },
+                    };
+                };
+                google.maps.__ib__();
+            `,
+        }));
+
+        const reportPromise = page.waitForResponse(response => response.url().includes('/api/reports/add'))
+
+        await page.route('**/api/reports/add', route => route.fulfill({
+            status: 201,
+            contentType: 'application/json',
+            body: JSON.stringify({
+                status: 'created',
+                message: 'Report Submitted Successfully',
+                report: {
+                    disasterType: 'flood',
+                    description: 'Water levels have risen above 3 feet, submerging residential streets. Multiple families have been evacuated by local rescue teams.',
+                    location: {
+                        type: 'Point',
+                        coordinates: [73.86, 18.45],
+                        address: "Katraj, Pune, Maharashtra"
+                    },
+                    status: 'verified'
+                },
+
+                alert: {
+                    title: 'Water levels have risen above 3 feet, submerging residential streets. Multiple families have been evacuated by local rescue teams.',
+                    disasterType: 'flood',
+                    description: 'Water levels have risen above 3 feet, submerging residential streets. Multiple families have been evacuated by local rescue teams.',
+                    location: {
+                        type: 'Point',
+                        coordinates: [73.86, 18.45],
+                        address: "Katraj, Pune, Maharashtra"
+                    },
+                    severity: 'critical',
+                    confidence: 95,
+                    status: 'active',
+                    source: 'report',
+                    sourceCount: 1,
+                },
+            })
+        }))
+
+        await expect(page).toHaveURL(/\/reports$/)
+        await expect(page.getByRole('heading', { name: /Your Reports/i })).toBeVisible()
+
+        const analyzerBtn = page.getByRole('button', { name: /submit Report/i })
+        await expect(analyzerBtn).toBeVisible()
+        await analyzerBtn.click();
+
+        await expect(page.getByRole('heading', { name: /submit disaster report/i })).toBeVisible()
+
+        const disasterType = page.getByRole('combobox', { name: /disaster Type/i });
+        await expect(disasterType).toBeVisible();
+        await disasterType.click()
+        await page.getByRole('option', { name: /flood/i }).click()
+
+        const description = page.getByLabel(/Description/i);
+        await expect(description).toBeVisible()
+
+        await description.fill("Water levels have risen above 3 feet, submerging residential streets. Multiple families have been evacuated by local rescue teams.")
+
+        const Location = page.getByLabel(/location/i)
+        await expect(Location).toBeVisible();
+
+        await Location.fill('Katraj')
+        await page.getByRole('button', { name: /Katraj Pune, Maharashtra/i }).click()
+
+        const submitBtn = page.getByRole('button', { name: /submit/i })
+        await expect(submitBtn).toBeVisible()
+
+        const cancelBtn = page.getByRole('button', { name: /cancel/i })
+        await expect(cancelBtn).toBeVisible();
+
+        const resetBtn = page.getByRole('button', { name: /reset/i })
+        await expect(resetBtn).toBeVisible();
+
+        await page.getByLabel(/report images/i).setInputFiles({
+            name: 'test-img.png',
+            mimeType: 'image/png',
+            buffer: Buffer.from('mock image content'),
+        });
+
+        await expect(page.getByText(/test-img.png/i)).toBeVisible()
+        await submitBtn.click();
+
+        const reportResponse = await reportPromise;
+        expect(reportResponse.status()).toBe(201)
+
+        await expect(page.getByText(/Report Submitted Successfully/i)).toBeVisible();
+        await expect(page).toHaveURL(/\/alerts$/);
+
+    });
+
+    test('AI Failure: Report Analyzer WorkFlow and Response', async ({ page }) => {
+
+        await page.route('https://maps.googleapis.com/maps/api/js**', route => route.fulfill({
+            contentType: 'application/javascript',
+            body: `
+                google.maps.importLibrary = async (libraryName) => {
+                    if (libraryName !== 'places') return {};
+                    return {
+                        AutocompleteSessionToken: class {},
+                        AutocompleteSuggestion: {
+                            fetchAutocompleteSuggestions: async () => ({
+                                suggestions: [{
+                                    placePrediction: {
+                                        placeId: 'test-place-id',
+                                        mainText: { toString: () => 'Katraj' },
+                                        secondaryText: { toString: () => 'Pune, Maharashtra' },
+                                        toPlace: () => ({
+                                            fetchFields: async () => {},
+                                            id: 'test-place-id',
+                                            displayName: 'Katraj',
+                                            formattedAddress: 'Katraj, Pune, Maharashtra',
+                                            location: {
+                                                lat: () => 18.45,
+                                                lng: () => 73.86,
+                                            },
+                                        }),
+                                    },
+                                }],
+                            }),
+                        },
+                    };
+                };
+                google.maps.__ib__();
+            `,
+        }));
+
+        const reportPromise = page.waitForResponse(response => response.url().includes('/api/reports/add'))
+
+        await page.route('**/api/reports/add', route => route.fulfill({
+            status: 503,
+            contentType: 'application/json',
+            body: JSON.stringify({
+                message: 'AI verification is temporarily unavailable. Please try again in a minute.'
+            })
+        }))
+
+        await expect(page).toHaveURL(/\/reports$/)
+        await expect(page.getByRole('heading', { name: /Your Reports/i })).toBeVisible()
+
+        const analyzerBtn = page.getByRole('button', { name: /submit Report/i })
+        await expect(analyzerBtn).toBeVisible()
+        await analyzerBtn.click();
+
+        await expect(page.getByRole('heading', { name: /submit disaster report/i })).toBeVisible()
+
+        const disasterType = page.getByRole('combobox', { name: /disaster Type/i });
+        await expect(disasterType).toBeVisible();
+        await disasterType.click()
+        await page.getByRole('option', { name: /flood/i }).click()
+
+        const description = page.getByLabel(/Description/i);
+        await expect(description).toBeVisible()
+
+        await description.fill("Water levels have risen above 3 feet, submerging residential streets. Multiple families have been evacuated by local rescue teams.")
+
+        const Location = page.getByLabel(/location/i)
+        await expect(Location).toBeVisible();
+
+        await Location.fill('Katraj')
+        await page.getByRole('button', { name: /Katraj Pune, Maharashtra/i }).click()
+
+        const submitBtn = page.getByRole('button', { name: /submit/i })
+        await expect(submitBtn).toBeVisible()
+
+        const cancelBtn = page.getByRole('button', { name: /cancel/i })
+        await expect(cancelBtn).toBeVisible();
+
+        const resetBtn = page.getByRole('button', { name: /reset/i })
+        await expect(resetBtn).toBeVisible();
+
+        await page.getByLabel(/report images/i).setInputFiles({
+            name: 'test-img.png',
+            mimeType: 'image/png',
+            buffer: Buffer.from('mock image content'),
+        });
+
+        await expect(page.getByText(/test-img.png/i)).toBeVisible()
+        await submitBtn.click();
+
+        const reportResponse = await reportPromise;
+        expect(reportResponse.status()).toBe(503)
+
+        await expect(page.getByText(/AI verification is temporarily unavailable. Please try again in a minute./i)).toBeVisible();
+        await expect(page).toHaveURL(/\/reports$/);
+
+    });
+
+    test('Server Failure: Report Analyzer WorkFlow and Response', async ({ page }) => {
+
+        await page.route('https://maps.googleapis.com/maps/api/js**', route => route.fulfill({
+            contentType: 'application/javascript',
+            body: `
+                google.maps.importLibrary = async (libraryName) => {
+                    if (libraryName !== 'places') return {};
+                    return {
+                        AutocompleteSessionToken: class {},
+                        AutocompleteSuggestion: {
+                            fetchAutocompleteSuggestions: async () => ({
+                                suggestions: [{
+                                    placePrediction: {
+                                        placeId: 'test-place-id',
+                                        mainText: { toString: () => 'Katraj' },
+                                        secondaryText: { toString: () => 'Pune, Maharashtra' },
+                                        toPlace: () => ({
+                                            fetchFields: async () => {},
+                                            id: 'test-place-id',
+                                            displayName: 'Katraj',
+                                            formattedAddress: 'Katraj, Pune, Maharashtra',
+                                            location: {
+                                                lat: () => 18.45,
+                                                lng: () => 73.86,
+                                            },
+                                        }),
+                                    },
+                                }],
+                            }),
+                        },
+                    };
+                };
+                google.maps.__ib__();
+            `,
+        }));
+
+        const reportPromise = page.waitForResponse(response => response.url().includes('/api/reports/add'))
+
+        await page.route('**/api/reports/add', route => route.fulfill({
+            status: 500,
+            contentType: 'application/json',
+            body: JSON.stringify({
+                message: 'Server Failed to Proceed. Try Again!'
+            })
+        }))
+
+        await expect(page).toHaveURL(/\/reports$/)
+        await expect(page.getByRole('heading', { name: /Your Reports/i })).toBeVisible()
+
+        const analyzerBtn = page.getByRole('button', { name: /submit Report/i })
+        await expect(analyzerBtn).toBeVisible()
+        await analyzerBtn.click();
+
+        await expect(page.getByRole('heading', { name: /submit disaster report/i })).toBeVisible()
+
+        const disasterType = page.getByRole('combobox', { name: /disaster Type/i });
+        await expect(disasterType).toBeVisible();
+        await disasterType.click()
+        await page.getByRole('option', { name: /flood/i }).click()
+
+        const description = page.getByLabel(/Description/i);
+        await expect(description).toBeVisible()
+
+        await description.fill("Water levels have risen above 3 feet, submerging residential streets. Multiple families have been evacuated by local rescue teams.")
+
+        const Location = page.getByLabel(/location/i)
+        await expect(Location).toBeVisible();
+
+        await Location.fill('Katraj')
+        await page.getByRole('button', { name: /Katraj Pune, Maharashtra/i }).click()
+
+        const submitBtn = page.getByRole('button', { name: /submit/i })
+        await expect(submitBtn).toBeVisible()
+
+        const cancelBtn = page.getByRole('button', { name: /cancel/i })
+        await expect(cancelBtn).toBeVisible();
+
+        const resetBtn = page.getByRole('button', { name: /reset/i })
+        await expect(resetBtn).toBeVisible();
+
+        await page.getByLabel(/report images/i).setInputFiles({
+            name: 'test-img.png',
+            mimeType: 'image/png',
+            buffer: Buffer.from('mock image content'),
+        });
+
+        await expect(page.getByText(/test-img.png/i)).toBeVisible()
+        await submitBtn.click();
+
+        const reportResponse = await reportPromise;
+        expect(reportResponse.status()).toBe(500)
+
+        await expect(page.getByText(/Server Failed to Proceed. Try Again!/i)).toBeVisible();
+        await expect(page).toHaveURL(/\/reports$/);
+
+    });
+
+});
+
