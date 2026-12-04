@@ -10,7 +10,7 @@ import { toast } from "sonner"
 
 export default function ImageAnalysisModal({ isOpen, onClose }) {
     const [file, setFile] = useState(null)
-    const [previewUrl, setPreviewUrl] = useState("")
+    const [previewUrl, setPreviewUrl] = useState("");
     const [isAnalyzing, setIsAnalyzing] = useState(false)
     const [analysisResult, setAnalysisResult] = useState(null)
 
@@ -112,7 +112,7 @@ export default function ImageAnalysisModal({ isOpen, onClose }) {
                                             {!analysisResult && (
                                                 <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-black/50">
                                                     <Button className="cursor-pointer px-6 py-3 text-base shadow-lg transition-transform duration-200 hover:scale-105"
-                                                        onClick={handleAnalyze}>
+                                                        onClick={handleAnalyze} disabled={isAnalyzing}>
                                                         {isAnalyzing ? <> <Loader2 className="mr-1 h-6 w-6 animate-spin" /> Analyzing.... </> : <> <Activity className="h-4 w-4 mr-2" /> Analyze Image </>}
                                                     </Button>
                                                 </div>
