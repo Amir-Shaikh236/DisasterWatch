@@ -1119,5 +1119,114 @@ test.describe.serial('Dashboard Access and Functionality', () => {
 
     });
 
+    test('Loading State: Report Analyzer Loading state during verification', async ({ page }) => {
+
+        await page.route('https://maps.googleapis.com/maps/api/js**', route => route.fulfill({
+            contentType: 'application/javascript',
+            body: `
+                google.maps.importLibrary = async (libraryName) => {
+                    if (libraryName !== 'places') return {};
+                    return {
+                        AutocompleteSessionToken: class {},
+                        AutocompleteSuggestion: {
+                            fetchAutocompleteSuggestions: async () => ({
+                                suggestions: [{
+                                    placePrediction: {
+                                        placeId: 'test-place-id',
+                                        mainText: { toString: () => 'Katraj' },
+                                        secondaryText: { toString: () => 'Pune, Maharashtra' },
+                                        toPlace: () => ({
+                                            fetchFields: async () => {},
+                                            id: 'test-place-id',
+                                            displayName: 'Katraj',
+                                            formattedAddress: 'Katraj, Pune, Maharashtra',
+                                            location: {
+                                                lat: () => 18.45,
+                                                lng: () => 73.86,
+                                            },
+                                        }),
+                                    },
+                                }],
+                            }),
+                        },
+                    };
+                };
+                google.maps.__ib__();
+            `,
+        }));
+
+        const reportPromise = page.waitForResponse(response => response.url().includes('/api/reports/add'))
+
+        await page.route('**/api/reports/add', async route => {
+            await new Promise(resolve => setTimeout(resolve, 200))
+            await route.fulfill({
+                status: 201,
+                contentType: 'application/json',
+                body: JSON.stringify({
+                    analysis: {
+                        isDisaster: true,
+                        disasterType: 'flood',
+                        severity: 'high',
+                        description: 'potential disaster detected',
+                        confidence: 0.95,
+                    },
+                }),
+            })
+        })
+
+        await expect(page).toHaveURL(/\/reports$/)
+        await expect(page.getByRole('heading', { name: /Your Reports/i })).toBeVisible()
+
+        const analyzerBtn = page.getByRole('button', { name: /submit Report/i })
+        await expect(analyzerBtn).toBeVisible()
+        await analyzerBtn.click();
+
+        await expect(page.getByRole('heading', { name: /submit disaster report/i })).toBeVisible()
+
+        const disasterType = page.getByRole('combobox', { name: /disaster Type/i });
+        await expect(disasterType).toBeVisible();
+        await disasterType.click()
+        await page.getByRole('option', { name: /flood/i }).click()
+
+        const description = page.getByLabel(/Description/i);
+        await expect(description).toBeVisible()
+
+        await description.fill("Water levels have risen above 3 feet, submerging residential streets. Multiple families have been evacuated by local rescue teams.")
+
+        const Location = page.getByLabel(/location/i)
+        await expect(Location).toBeVisible();
+
+        await Location.fill('Katraj')
+        await page.getByRole('button', { name: /Katraj Pune, Maharashtra/i }).click()
+
+        const submitBtn = page.getByRole('button', { name: /submit/i })
+        await expect(submitBtn).toBeVisible()
+
+        const cancelBtn = page.getByRole('button', { name: /cancel/i })
+        await expect(cancelBtn).toBeVisible();
+
+        const resetBtn = page.getByRole('button', { name: /reset/i })
+        await expect(resetBtn).toBeVisible();
+
+        await page.getByLabel(/report images/i).setInputFiles({
+            name: 'test-img.png',
+            mimeType: 'image/png',
+            buffer: Buffer.from('mock image content'),
+        });
+
+        await expect(page.getByText(/test-img.png/i)).toBeVisible()
+        await submitBtn.click();
+
+        // Loading State
+        await expect(page.getByText(/submitting.../i)).toBeVisible();
+
+        const reportResponse = await reportPromise;
+        expect(reportResponse.status()).toBe(201)
+
+        await expect(page.getByText(/Report Submitted Successfully/i)).toBeVisible();
+        await expect(page).toHaveURL(/\/alerts$/);
+
+    });
+
 });
 
