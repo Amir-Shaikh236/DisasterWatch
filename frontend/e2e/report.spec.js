@@ -45,6 +45,21 @@ test.describe.serial('Dashboard Access and Functionality', () => {
         if (![201, 403].includes(registerResponse.status())) {
             throw new Error(`Failed to create E2E test user: ${registerResponse.status()} ${await registerResponse.text()}`);
         }
+
+        const promoteResponse = await request.post(`${backendBaseURL}/api/auth/test/promote-admin`, {
+            data: { email: testUser.email },
+            headers: { 'x-e2e-bypass-secret': process.env.E2E_BYPASS_SECRET || 'e2e-test-bypass', },
+            failOnStatusCode: false,
+        });
+
+        if (promoteResponse.status() !== 200) {
+            throw new Error(`Failed to promote E2E test user: ${promoteResponse.status()} ${await promoteResponse.text()}`);
+        }
+
+        const { user } = await promoteResponse.json();
+        if (user?.role !== 'admin') {
+            throw new Error(`E2E test user was not promoted to admin: ${user?.role || 'role missing'}`);
+        }
     });
 
     test.afterAll(async ({ request }) => {
