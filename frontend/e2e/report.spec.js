@@ -1253,5 +1253,21 @@ test.describe.serial('Report Access and Functionality', () => {
         await expect(page.getByText(/Report Deleted Successfully/i)).toBeVisible();
     });
 
+    test('filters reports by status', async ({ page }) => {
+        await expect(page.getByRole('heading', { name: /^Your Reports$/i })).toBeVisible();
+
+        const fixtureCards = page.locator('[data-slot="card"]').filter({ hasText: `[E2E ${fixtureRunId}]` });
+        await expect(fixtureCards).toHaveCount(12);
+
+        const criticalCard = page.getByText('Verified Reports', { exact: true })
+        await expect(criticalCard).toBeVisible();
+
+        await criticalCard.click()
+
+        await expect(fixtureCards).toHaveCount(6);
+        await expect(fixtureCards.filter({ hasText: /verified/i })).toHaveCount(6);
+
+    });
+
 });
 
