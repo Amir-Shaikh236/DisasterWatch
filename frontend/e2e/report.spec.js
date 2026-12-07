@@ -3,26 +3,8 @@ import { expect, test } from "@playwright/test";
 const backendBaseURL = (process.env.VITE_API_URL || 'http://localhost:5000').replace(/\/$/, '');
 
 let testUser;
-
-const clearAll = async (request) => {
-    const loginResponse = await request.post(`${backendBaseURL}/api/auth/login`, {
-        data: { email: testUser.email, password: testUser.password },
-        failOnStatusCode: false,
-    });
-
-    if (loginResponse.status() !== 200) return;
-
-    const { accessToken } = await loginResponse.json();
-    const deleteResponse = await request.post(`${backendBaseURL}/api/auth/user/delete`, {
-        data: { email: testUser.email },
-        headers: { Authorization: `Bearer ${accessToken}` },
-        failOnStatusCode: false,
-    });
-
-    if (![200, 404].includes(deleteResponse.status())) {
-        throw new Error(`Failed to delete E2E test user: ${deleteResponse.status()} ${await deleteResponse.text()}`);
-    }
-};
+let ownerEmail;
+let fixtureRunId;
 
 test.describe.serial('Dashboard Access and Functionality', () => {
 
@@ -34,36 +16,43 @@ test.describe.serial('Dashboard Access and Functionality', () => {
             firstName: 'Admin',
             lastName: 'User'
         };
+        ownerEmail = `e2e.owner.${test.info().project.name}.${test.info().workerIndex}.${Date.now()}@disasterwatch.io`;
+        fixtureRunId = `${test.info().project.name}-${test.info().workerIndex}-${Date.now()}`;
 
-        await clearAll(request);
-
-        const registerResponse = await request.post(`${backendBaseURL}/api/auth/register`, {
-            data: testUser,
+        const seedResponse = await request.post(`${backendBaseURL}/api/auth/test/seed-report-admin`, {
+            data: {
+                admin: testUser,
+                ownerEmail,
+                runId: fixtureRunId,
+            },
+            headers: { 'x-e2e-bypass-secret': process.env.E2E_BYPASS_SECRET || 'e2e-test-bypass' },
             failOnStatusCode: false,
         });
 
-        if (![201, 403].includes(registerResponse.status())) {
-            throw new Error(`Failed to create E2E test user: ${registerResponse.status()} ${await registerResponse.text()}`);
+        if (seedResponse.status() !== 201) {
+            throw new Error(`Failed to seed admin report fixtures: ${seedResponse.status()} ${await seedResponse.text()}`);
         }
 
-        const promoteResponse = await request.post(`${backendBaseURL}/api/auth/test/promote-admin`, {
-            data: { email: testUser.email },
-            headers: { 'x-e2e-bypass-secret': process.env.E2E_BYPASS_SECRET || 'e2e-test-bypass', },
-            failOnStatusCode: false,
-        });
-
-        if (promoteResponse.status() !== 200) {
-            throw new Error(`Failed to promote E2E test user: ${promoteResponse.status()} ${await promoteResponse.text()}`);
-        }
-
-        const { user } = await promoteResponse.json();
-        if (user?.role !== 'admin') {
-            throw new Error(`E2E test user was not promoted to admin: ${user?.role || 'role missing'}`);
+        const seededFixtures = await seedResponse.json();
+        if (seededFixtures.admin?.role !== 'admin' || seededFixtures.reports?.length !== 12 || seededFixtures.alerts?.length !== 12) {
+            throw new Error('E2E admin fixture setup returned incomplete data');
         }
     });
 
     test.afterAll(async ({ request }) => {
-        await clearAll(request)
+        const cleanupResponse = await request.post(`${backendBaseURL}/api/auth/test/cleanup-report-admin`, {
+            data: {
+                adminEmail: testUser.email,
+                ownerEmail,
+                runId: fixtureRunId,
+            },
+            headers: { 'x-e2e-bypass-secret': process.env.E2E_BYPASS_SECRET || 'e2e-test-bypass' },
+            failOnStatusCode: false,
+        });
+
+        if (cleanupResponse.status() !== 200) {
+            throw new Error(`Failed to clean up E2E admin fixtures: ${cleanupResponse.status()} ${await cleanupResponse.text()}`);
+        }
     });
 
     test.beforeEach(async ({ page }) => {
