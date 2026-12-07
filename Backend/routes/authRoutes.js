@@ -1,5 +1,5 @@
 import express from "express"
-import { register, login, logout, deleteUser, refreshToken, UpdateUser, getCurrentUser } from "../controllers/authController.js";
+import { register, login, logout, deleteUser, refreshToken, UpdateUser, getCurrentUser, promoteAdmin } from "../controllers/authController.js";
 import { loginLimiter, protect } from "../middleware/authMiddleware.js";
 
 const router = express.Router();
@@ -11,6 +11,10 @@ router.post("/refresh", refreshToken)
 router.post("/logout", protect, logout);
 router.post("/user/delete", protect, deleteUser);
 router.post('/user/update', protect, UpdateUser);
+
+if (process.env.NODE_ENV === "test") {
+    router.post("/test/promote-admin", promoteAdmin);
+}
 
 //GET Routes
 router.get("/me", protect, getCurrentUser)
