@@ -232,31 +232,5 @@ const UpdateUser = async (req, res, next) => {
   }
 };
 
-const promoteAdmin = async (req, res, next) => {
-  const bypassSecret = process.env.E2E_BYPASS_SECRET || "e2e-test-bypass";
-  if (req.headers["x-e2e-bypass-secret"] !== bypassSecret) {
-    return next(new AppError(403, "E2E authorization required"));
-  }
-
-  try {
-    const user = await User.findOneAndUpdate(
-      { email: req.body.email },
-      { $set: { role: "admin" } },
-      { new: true, runValidators: true },
-    );
-
-    if (!user) return next(new AppError(404, "E2E test user not found"));
-
-    return res.status(200).json({
-      status: "success",
-      user: { email: user.email, role: user.role },
-    });
-
-  } catch (error) {
-    return next(error);
-
-  }
-}
-
-export { register, login, refreshToken, logout, deleteUser, UpdateUser, getCurrentUser, promoteAdmin }
+export { register, login, refreshToken, logout, deleteUser, UpdateUser, getCurrentUser }
 

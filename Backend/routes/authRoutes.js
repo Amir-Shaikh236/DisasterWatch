@@ -1,5 +1,6 @@
 import express from "express"
-import { register, login, logout, deleteUser, refreshToken, UpdateUser, getCurrentUser, promoteAdmin } from "../controllers/authController.js";
+import { register, login, logout, deleteUser, refreshToken, UpdateUser, getCurrentUser } from "../controllers/authController.js";
+import { cleanupReportAdminFixtures, seedReportAdminFixtures } from "../controllers/e2eFixtureController.js";
 import { loginLimiter, protect } from "../middleware/authMiddleware.js";
 
 const router = express.Router();
@@ -13,7 +14,8 @@ router.post("/user/delete", protect, deleteUser);
 router.post('/user/update', protect, UpdateUser);
 
 if (process.env.NODE_ENV === "test") {
-    router.post("/test/promote-admin", promoteAdmin);
+    router.post("/test/seed-report-admin", seedReportAdminFixtures);
+    router.post("/test/cleanup-report-admin", cleanupReportAdminFixtures);
 }
 
 //GET Routes
