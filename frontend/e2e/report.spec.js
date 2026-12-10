@@ -1280,5 +1280,27 @@ test.describe.serial('Report Access and Functionality', () => {
 
     });
 
+    // Delete Reports  (*Only Admin or Owner or report can delete reports)
+    test('Success Delete: Admin can delete a report submitted by another user', async ({ page }) => {
+        const description = `[E2E ${fixtureRunId}] flood report submitted by another user.`;
+        const reportCard = page.locator('[data-slot="card"]').filter({ hasText: description }).first();
+        await expect(reportCard).toBeVisible();
+
+        const deleteBtn = reportCard.getByRole('button', { name: /^Delete$/i });
+        await deleteBtn.click();
+
+        const confirmation = page.getByRole('alertdialog');
+        await expect(confirmation).toBeVisible();
+
+        const deleteResponsePromise = page.waitForResponse(response =>
+            response.url().includes('/api/reports/delete/')
+        );
+        await confirmation.getByRole('button', { name: /^Delete$/i }).click();
+
+        const deleteResponse = await deleteResponsePromise;
+        expect(deleteResponse.status()).toBe(200);
+        await expect(page.getByText(/Report Deleted Successfully/i)).toBeVisible();
+    });
+
 });
 
