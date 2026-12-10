@@ -1265,5 +1265,20 @@ test.describe.serial('Report Access and Functionality', () => {
 
     });
 
+    test('filters reports by status: UnderInvestigation', async ({ page }) => {
+        await expect(page.getByRole('heading', { name: /^Your Reports$/i })).toBeVisible();
+
+        const fixtureCards = page.locator('[data-slot="card"]').filter({ hasText: `[E2E ${fixtureRunId}]` });
+        await expect(fixtureCards).toHaveCount(12);
+
+        const criticalCard = page.getByText('Under Investigation', { exact: true })
+        await expect(criticalCard).toBeVisible();
+
+        await criticalCard.click()
+
+        await expect(fixtureCards).toHaveCount(0);
+
+    });
+
 });
 
