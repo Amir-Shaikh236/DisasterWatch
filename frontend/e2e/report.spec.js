@@ -1232,25 +1232,21 @@ test.describe.serial('Report Access and Functionality', () => {
 
     });
 
-    test('Admin can delete a report submitted by another user', async ({ page }) => {
-        const description = `[E2E ${fixtureRunId}] flood report submitted by another user.`;
-        const reportCard = page.locator('[data-slot="card"]').filter({ hasText: description }).first();
-        await expect(reportCard).toBeVisible();
+    // Card Filter Reports: Everyone can filter reports
+    test('filters reports by status: Verified', async ({ page }) => {
+        await expect(page.getByRole('heading', { name: /^Your Reports$/i })).toBeVisible();
 
-        const deleteBtn = reportCard.getByRole('button', { name: /^Delete$/i });
-        await deleteBtn.click();
+        const fixtureCards = page.locator('[data-slot="card"]').filter({ hasText: `[E2E ${fixtureRunId}]` });
+        await expect(fixtureCards).toHaveCount(12);
 
-        const confirmation = page.getByRole('alertdialog');
-        await expect(confirmation).toBeVisible();
+        const criticalCard = page.getByText('Verified Reports', { exact: true })
+        await expect(criticalCard).toBeVisible();
 
-        const deleteResponsePromise = page.waitForResponse(response =>
-            response.url().includes('/api/reports/delete/')
-        );
-        await confirmation.getByRole('button', { name: /^Delete$/i }).click();
+        await criticalCard.click()
 
-        const deleteResponse = await deleteResponsePromise;
-        expect(deleteResponse.status()).toBe(200);
-        await expect(page.getByText(/Report Deleted Successfully/i)).toBeVisible();
+        await expect(fixtureCards).toHaveCount(6);
+        await expect(fixtureCards.filter({ hasText: /verified/i })).toHaveCount(6);
+
     });
 
 });
