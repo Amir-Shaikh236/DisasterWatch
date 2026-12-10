@@ -1249,5 +1249,21 @@ test.describe.serial('Report Access and Functionality', () => {
 
     });
 
+    test('filters reports by status: Unverified', async ({ page }) => {
+        await expect(page.getByRole('heading', { name: /^Your Reports$/i })).toBeVisible();
+
+        const fixtureCards = page.locator('[data-slot="card"]').filter({ hasText: `[E2E ${fixtureRunId}]` });
+        await expect(fixtureCards).toHaveCount(12);
+
+        const criticalCard = page.getByText('Unverified Reports', { exact: true })
+        await expect(criticalCard).toBeVisible();
+
+        await criticalCard.click()
+
+        await expect(fixtureCards).toHaveCount(6);
+        await expect(fixtureCards.filter({ hasText: /rejected/i })).toHaveCount(6);
+
+    });
+
 });
 
