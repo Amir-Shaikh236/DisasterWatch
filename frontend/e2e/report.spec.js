@@ -1374,5 +1374,34 @@ test.describe.serial('Report Access and Functionality', () => {
         await expect(confirmation).not.toBeVisible();
     });
 
+    test('One Request: While deleting only 1 request must be sent to API on multiple clicks', async ({ page }) => {
+        let deleteRequest = 0;
+
+        page.on('request', request => {
+            if (request.method() === 'DELETE' && request.url().includes('/api/reports/delete/')) deleteRequest++;
+        });
+
+        const description = `[E2E ${fixtureRunId}] earthquake report submitted by another user.`;
+        const reportCard = page.locator('[data-slot="card"]').filter({ hasText: description }).first();
+        await expect(reportCard).toBeVisible();
+
+        const deleteBtn = reportCard.getByRole('button', { name: /^Delete$/i });
+        await deleteBtn.click();
+
+        const confirmation = page.getByRole('alertdialog');
+        await expect(confirmation).toBeVisible();
+
+        const deleteResponsePromise = page.waitForResponse(response =>
+            response.url().includes('/api/reports/delete/')
+        );
+        await confirmation.getByRole('button', { name: /^Delete$/i }).dblclick();
+
+        const deleteResponse = await deleteResponsePromise;
+        expect(deleteResponse.status()).toBe(200);
+        await expect(page.getByText(/Report Deleted Successfully/i)).toBeVisible();
+        expect(deleteRequest).toBe(1);
+
+    });
+
 });
 
