@@ -1403,5 +1403,30 @@ test.describe.serial('Report Access and Functionality', () => {
 
     });
 
+    test("None Request: Click on Cancel won't sent request to API", async ({ page }) => {
+        let deleteRequest = 0;
+
+        page.on('request', request => {
+            if (request.method() === 'DELETE' && request.url().includes('/api/reports/delete/')) deleteRequest++;
+        });
+
+        const description = `[E2E ${fixtureRunId}] earthquake report submitted by another user.`;
+        const reportCard = page.locator('[data-slot="card"]').filter({ hasText: description }).first();
+        await expect(reportCard).toBeVisible();
+
+        const deleteBtn = reportCard.getByRole('button', { name: /^Delete$/i });
+        await deleteBtn.click();
+
+        const confirmation = page.getByRole('alertdialog');
+        await expect(confirmation).toBeVisible();
+
+        await confirmation.getByRole('button', { name: /^Cancel$/i }).click();
+        await expect(confirmation).not.toBeVisible();
+
+        await expect(page.getByText(/Report Deleted Successfully/i)).not.toBeVisible();
+        expect(deleteRequest).toBe(0);
+
+    });
+
 });
 
