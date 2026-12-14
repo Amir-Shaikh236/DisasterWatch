@@ -1327,5 +1327,32 @@ test.describe.serial('Report Access and Functionality', () => {
         await expect(page.getByText(/Report Deleted Successfully/i)).toBeVisible();
     });
 
+    test('Loading State: Loading state must occurs to improve UI performance', async ({ page }) => {
+        const description = `[E2E ${fixtureRunId}] flood report submitted by another user.`;
+        const reportCard = page.locator('[data-slot="card"]').filter({ hasText: description }).first();
+        await expect(reportCard).toBeVisible();
+
+        const deleteBtn = reportCard.getByRole('button', { name: /^Delete$/i });
+        await deleteBtn.click();
+
+        const confirmation = page.getByRole('alertdialog');
+        await expect(confirmation).toBeVisible();
+
+        const warning = confirmation.locator('[aria-label="description"]');
+        await expect(warning).toBeVisible();
+        await expect(warning).toContainText('This action cannot be undone. Deleting this REPORT will permanently remove the report and all of its related assets, including uploaded images and associated alert.')
+
+        const deleteResponsePromise = page.waitForResponse(response =>
+            response.url().includes('/api/reports/delete/')
+        );
+
+        await confirmation.getByRole('button', { name: /^Delete$/i }).click();
+        await expect(confirmation.getByRole('button', { name: /Deleting.../i })).toBeVisible();
+
+        const deleteResponse = await deleteResponsePromise;
+        expect(deleteResponse.status()).toBe(200);
+        await expect(page.getByText(/Report Deleted Successfully/i)).toBeVisible();
+    });
+
 });
 
