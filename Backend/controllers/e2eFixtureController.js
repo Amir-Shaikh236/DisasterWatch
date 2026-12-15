@@ -25,9 +25,9 @@ export const seedReportAdminFixtures = async (req, res, next) => {
         return next(new AppError(403, "E2E authorization required"));
     }
 
-    const { admin, ownerEmail, runId } = req.body;
-    if (!admin?.email || !admin?.password || !ownerEmail || !runId) {
-        return next(new AppError(400, "Admin credentials, report owner email, and run ID are required"));
+    const { admin, ownerEmail, emptyUser, runId } = req.body;
+    if (!admin?.email || !admin?.password || !ownerEmail || !emptyUser?.email || !emptyUser?.password || !runId) {
+        return next(new AppError(400, "Admin credentials, report owner email, empty user credentials, and run ID are required"));
     }
 
     try {
@@ -58,6 +58,17 @@ export const seedReportAdminFixtures = async (req, res, next) => {
             });
         }
 
+        let noReportsUser = await User.findOne({ email: emptyUser.email });
+        if (!noReportsUser) {
+            noReportsUser = await User.create({
+                firstName: emptyUser.firstName || "Empty",
+                lastName: emptyUser.lastName || "Reporter",
+                email: emptyUser.email,
+                password: emptyUser.password,
+                role: "user",
+            });
+        }
+
         const previousReports = await Reports.find({ "aiAnalysis.e2eFixtureId": runId, }).select("_id");
         const previousReportIds = previousReports.map(({ _id }) => _id);
         if (previousReportIds.length) {
@@ -83,7 +94,7 @@ export const seedReportAdminFixtures = async (req, res, next) => {
 
         const reports = await Reports.create(locations.map((location, index) => ({
             disasterType: disasterTypes[index],
-            description: `[E2E ${runId}] ${disasterTypes[index]} report submitted by another user.`,
+            description: `[E2E ${runId}] ${disasterTypes[index]} report submitted by another user. Fixture report ${index + 1}.`,
             location,
             status: index % 2 === 0 ? "verified" : "rejected",
             submittedBy: owner._id,
@@ -109,11 +120,12 @@ export const seedReportAdminFixtures = async (req, res, next) => {
             return report.save();
         }));
 
-        await invalidateFixtureCaches([adminUser._id, owner._id]);
+        await invalidateFixtureCaches([adminUser._id, owner._id, noReportsUser._id]);
 
         return res.status(201).json({
             status: "success",
             admin: { email: adminUser.email, role: adminUser.role },
+            emptyUser: { email: noReportsUser.email, role: noReportsUser.role },
             reports: reports.map(({ _id, description, status }) => ({ id: _id, description, status })),
             alerts: alerts.map(({ _id, title }) => ({ id: _id, title })),
         });
@@ -129,9 +141,9 @@ export const cleanupReportAdminFixtures = async (req, res, next) => {
         return next(new AppError(403, "E2E authorization required"));
     }
 
-    const { adminEmail, ownerEmail, runId } = req.body;
-    if (!adminEmail || !ownerEmail || !runId) {
-        return next(new AppError(400, "Admin email, report owner email, and run ID are required"));
+    const { adminEmail, ownerEmail, emptyUserEmail, runId } = req.body;
+    if (!adminEmail || !ownerEmail || !emptyUserEmail || !runId) {
+        return next(new AppError(400, "Admin, report owner, and empty user emails and run ID are required"));
     }
 
     try {
@@ -142,8 +154,9 @@ export const cleanupReportAdminFixtures = async (req, res, next) => {
             await Reports.deleteMany({ _id: { $in: reportIds } });
         }
 
-        const users = await User.find({ email: { $in: [adminEmail, ownerEmail] } }).select("_id");
-        await User.deleteMany({ email: { $in: [adminEmail, ownerEmail] } });
+        const fixtureEmails = [adminEmail, ownerEmail, emptyUserEmail];
+        const users = await User.find({ email: { $in: fixtureEmails } }).select("_id");
+        await User.deleteMany({ email: { $in: fixtureEmails } });
 
         await invalidateFixtureCaches(users.map(({ _id }) => _id));
 
