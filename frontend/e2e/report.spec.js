@@ -1505,5 +1505,43 @@ test.describe.serial('Report Access and Functionality', () => {
         await expect(reportCard).toHaveCount(0);
     });
 
+    test('deleting a report removes its linked alert for a fresh admin session', async ({ page, browser }) => {
+        const description = fixtureReportDescription('wildfire', 4);
+        const alertTitle = `Wildfire warning [E2E ${fixtureRunId}]`;
+        const reportCard = page.locator('[data-slot="card"]').filter({ hasText: description });
+        await expect(reportCard).toBeVisible();
+        await reportCard.getByRole('button', { name: /^Delete$/i }).click();
+
+        const confirmation = page.getByRole('alertdialog');
+        await expect(confirmation).toBeVisible();
+
+        const deleteResponsePromise = page.waitForResponse(response =>
+            response.url().includes('/api/reports/delete/')
+        );
+        await confirmation.getByRole('button', { name: /^Delete$/i }).click();
+        expect((await deleteResponsePromise).status()).toBe(200);
+
+        const observerPage = await browser.newPage();
+        try {
+            const loginResponsePromise = observerPage.waitForResponse(response =>
+                response.url().includes('/api/auth/login')
+            );
+
+            await observerPage.goto('/');
+            await observerPage.getByLabel(/email/i).fill(testUser.email);
+            await observerPage.getByLabel('Password', { exact: true }).fill(testUser.password);
+            await observerPage.getByRole('button', { name: 'Login', exact: true }).click();
+
+            expect((await loginResponsePromise).status()).toBe(200);
+            await expect(observerPage).toHaveURL(/\/dashboard$/);
+            await observerPage.goto('/alerts');
+
+            await expect(observerPage.getByRole('heading', { name: /^Alerts$/i })).toBeVisible();
+            await expect(observerPage.getByRole('heading', { name: alertTitle, exact: true })).toHaveCount(0);
+        } finally {
+            await observerPage.close();
+        }
+    });
+
 });
 
