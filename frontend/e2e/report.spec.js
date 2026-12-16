@@ -1543,5 +1543,29 @@ test.describe.serial('Report Access and Functionality', () => {
         }
     });
 
+    test('Escape cancels report deletion and restores focus to its delete button', async ({ page }) => {
+        let deleteRequests = 0;
+        page.on('request', request => {
+            if (request.method() === 'DELETE' && request.url().includes('/api/reports/delete/')) {
+                deleteRequests++;
+            }
+        });
+
+        const description = fixtureReportDescription('landslide', 7);
+        const reportCard = page.locator('[data-slot="card"]').filter({ hasText: description });
+        const deleteButton = reportCard.getByRole('button', { name: /^Delete$/i });
+        await expect(reportCard).toBeVisible();
+        await deleteButton.click();
+
+        const confirmation = page.getByRole('alertdialog');
+        await expect(confirmation).toBeVisible();
+        await page.keyboard.press('Escape');
+
+        await expect(confirmation).not.toBeVisible();
+        await expect(deleteButton).toBeFocused();
+        await expect(reportCard).toBeVisible();
+        expect(deleteRequests).toBe(0);
+    });
+
 });
 
