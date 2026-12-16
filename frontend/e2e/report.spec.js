@@ -1308,6 +1308,33 @@ test.describe.serial('Report Access and Functionality', () => {
         await expect(fixtureCards).toHaveCount(12);
     });
 
+    test('shows the empty state to a user with no submitted reports', async ({ browser }) => {
+        const emptyUserPage = await browser.newPage();
+
+        try {
+            const loginResponsePromise = emptyUserPage.waitForResponse(response =>
+                response.url().includes('/api/auth/login')
+            );
+
+            await emptyUserPage.goto('/');
+            await emptyUserPage.getByLabel(/email/i).fill(emptyUser.email);
+            await emptyUserPage.getByLabel('Password', { exact: true }).fill(emptyUser.password);
+            await emptyUserPage.getByRole('button', { name: 'Login', exact: true }).click();
+
+            const loginResponse = await loginResponsePromise;
+            expect(loginResponse.status()).toBe(200);
+            await expect(emptyUserPage).toHaveURL(/\/dashboard$/);
+
+            await emptyUserPage.goto('/reports');
+            await expect(emptyUserPage.getByRole('heading', { name: /^Your Reports$/i })).toBeVisible();
+            await expect(emptyUserPage.getByRole('heading', { name: 'No Reports Yet' })).toBeVisible();
+            await expect(emptyUserPage.getByText(/You haven't submitted any disaster reports yet/i)).toBeVisible();
+            await expect(emptyUserPage.locator('[data-slot="card"]').filter({ hasText: `[E2E ${fixtureRunId}]` })).toHaveCount(0);
+        } finally {
+            await emptyUserPage.close();
+        }
+    });
+
     // Delete Reports  (*Only Admin or Owner can delete reports)
     test('Success Delete: Admin can delete a report submitted by another user', async ({ page }) => {
         const description = fixtureReportDescription('flood', 1);
