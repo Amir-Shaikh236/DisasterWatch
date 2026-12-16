@@ -2,6 +2,7 @@ import cloudinary from "../../config/Cloudinary.js";
 import Alerts from "../../models/Alerts.js";
 import Reports from "../../models/Reports.js";
 import AppError from "../../utils/AppError.js";
+import { deleteCache } from "../redis/cacheServices.js";
 import { getIO } from "../socket/socket.js";
 
 export const DeleteProcess = async (id, user) => {
@@ -25,7 +26,10 @@ export const DeleteProcess = async (id, user) => {
 
     if (report.alertId) {
         const alert = await Alerts.findByIdAndDelete(report.alertId);
-        if (alert) getIO().emit('alert:deleted', { alertId: report.alertId });
+        if (alert) {
+            await deleteCache("alerts:all");
+            getIO().emit('alert:deleted', { alertId: report.alertId });
+        }
     }
 
     await report.deleteOne();

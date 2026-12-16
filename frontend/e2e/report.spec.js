@@ -3,8 +3,12 @@ import { expect, test } from "@playwright/test";
 const backendBaseURL = (process.env.VITE_API_URL || 'http://localhost:5000').replace(/\/$/, '');
 
 let testUser;
+let emptyUser;
 let ownerEmail;
 let fixtureRunId;
+
+const fixtureReportDescription = (disasterType, reportNumber) =>
+    `[E2E ${fixtureRunId}] ${disasterType} report submitted by another user. Fixture report ${reportNumber}.`;
 
 test.describe.serial('Report Access and Functionality', () => {
 
@@ -16,6 +20,14 @@ test.describe.serial('Report Access and Functionality', () => {
             firstName: 'Admin',
             lastName: 'User'
         };
+
+        emptyUser = {
+            email: `e2e.empty.${test.info().project.name}.${test.info().workerIndex}.${Date.now()}@disasterwatch.io`,
+            password: 'SecurePassword123!',
+            firstName: 'Empty',
+            lastName: 'Reporter',
+        };
+
         ownerEmail = `e2e.owner.${test.info().project.name}.${test.info().workerIndex}.${Date.now()}@disasterwatch.io`;
         fixtureRunId = `${test.info().project.name}-${test.info().workerIndex}-${Date.now()}`;
 
@@ -23,6 +35,7 @@ test.describe.serial('Report Access and Functionality', () => {
             data: {
                 admin: testUser,
                 ownerEmail,
+                emptyUser,
                 runId: fixtureRunId,
             },
             headers: { 'x-e2e-bypass-secret': process.env.E2E_BYPASS_SECRET || 'e2e-test-bypass' },
@@ -34,7 +47,10 @@ test.describe.serial('Report Access and Functionality', () => {
         }
 
         const seededFixtures = await seedResponse.json();
-        if (seededFixtures.admin?.role !== 'admin' || seededFixtures.reports?.length !== 12 || seededFixtures.alerts?.length !== 12) {
+        if (seededFixtures.admin?.role !== 'admin'
+            || seededFixtures.emptyUser?.role !== 'user'
+            || seededFixtures.reports?.length !== 12
+            || seededFixtures.alerts?.length !== 12) {
             throw new Error('E2E admin fixture setup returned incomplete data');
         }
     });
@@ -44,6 +60,7 @@ test.describe.serial('Report Access and Functionality', () => {
             data: {
                 adminEmail: testUser.email,
                 ownerEmail,
+                emptyUserEmail: emptyUser.email,
                 runId: fixtureRunId,
             },
             headers: { 'x-e2e-bypass-secret': process.env.E2E_BYPASS_SECRET || 'e2e-test-bypass' },
@@ -1280,9 +1297,20 @@ test.describe.serial('Report Access and Functionality', () => {
 
     });
 
-    // Delete Reports  (*Only Admin or Owner or report can delete reports)
+    test('returns to all reports after filtering by status', async ({ page }) => {
+        const fixtureCards = page.locator('[data-slot="card"]').filter({ hasText: `[E2E ${fixtureRunId}]` });
+        await expect(fixtureCards).toHaveCount(12);
+
+        await page.getByText('Verified Reports', { exact: true }).click();
+        await expect(fixtureCards).toHaveCount(6);
+
+        await page.getByText('Total Reports', { exact: true }).click();
+        await expect(fixtureCards).toHaveCount(12);
+    });
+
+    // Delete Reports  (*Only Admin or Owner can delete reports)
     test('Success Delete: Admin can delete a report submitted by another user', async ({ page }) => {
-        const description = `[E2E ${fixtureRunId}] flood report submitted by another user.`;
+        const description = fixtureReportDescription('flood', 1);
         const reportCard = page.locator('[data-slot="card"]').filter({ hasText: description }).first();
         await expect(reportCard).toBeVisible();
 
@@ -1303,7 +1331,7 @@ test.describe.serial('Report Access and Functionality', () => {
     });
 
     test('Warning Message: Deleting warning must be visible clearly before deleting', async ({ page }) => {
-        const description = `[E2E ${fixtureRunId}] flood report submitted by another user.`;
+        const description = fixtureReportDescription('flood', 5);
         const reportCard = page.locator('[data-slot="card"]').filter({ hasText: description }).first();
         await expect(reportCard).toBeVisible();
 
@@ -1328,7 +1356,7 @@ test.describe.serial('Report Access and Functionality', () => {
     });
 
     test('Loading State: Loading state must occurs to improve UI performance', async ({ page }) => {
-        const description = `[E2E ${fixtureRunId}] flood report submitted by another user.`;
+        const description = fixtureReportDescription('flood', 9);
         const reportCard = page.locator('[data-slot="card"]').filter({ hasText: description }).first();
         await expect(reportCard).toBeVisible();
 
@@ -1355,7 +1383,7 @@ test.describe.serial('Report Access and Functionality', () => {
     });
 
     test('Cancel Delete: Press Cancel Button of Delete Dialog', async ({ page }) => {
-        const description = `[E2E ${fixtureRunId}] earthquake report submitted by another user.`;
+        const description = fixtureReportDescription('earthquake', 2);
         const reportCard = page.locator('[data-slot="card"]').filter({ hasText: description }).first();
         await expect(reportCard).toBeVisible();
 
@@ -1372,6 +1400,7 @@ test.describe.serial('Report Access and Functionality', () => {
         await confirmation.getByRole('button', { name: /^Cancel$/i }).click();
         await expect(confirmation.getByRole('button', { name: /Deleting.../i })).not.toBeVisible();
         await expect(confirmation).not.toBeVisible();
+        await expect(reportCard).toBeVisible();
     });
 
     test('One Request: While deleting only 1 request must be sent to API on multiple clicks', async ({ page }) => {
@@ -1381,7 +1410,7 @@ test.describe.serial('Report Access and Functionality', () => {
             if (request.method() === 'DELETE' && request.url().includes('/api/reports/delete/')) deleteRequest++;
         });
 
-        const description = `[E2E ${fixtureRunId}] earthquake report submitted by another user.`;
+        const description = fixtureReportDescription('earthquake', 6);
         const reportCard = page.locator('[data-slot="card"]').filter({ hasText: description }).first();
         await expect(reportCard).toBeVisible();
 
@@ -1410,7 +1439,7 @@ test.describe.serial('Report Access and Functionality', () => {
             if (request.method() === 'DELETE' && request.url().includes('/api/reports/delete/')) deleteRequest++;
         });
 
-        const description = `[E2E ${fixtureRunId}] earthquake report submitted by another user.`;
+        const description = fixtureReportDescription('earthquake', 10);
         const reportCard = page.locator('[data-slot="card"]').filter({ hasText: description }).first();
         await expect(reportCard).toBeVisible();
 
