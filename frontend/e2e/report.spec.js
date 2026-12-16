@@ -1484,5 +1484,26 @@ test.describe.serial('Report Access and Functionality', () => {
 
     });
 
+    test('deleted report stays absent after reloading the reports page', async ({ page }) => {
+        const description = fixtureReportDescription('landslide', 3);
+        const reportCard = page.locator('[data-slot="card"]').filter({ hasText: description });
+        await expect(reportCard).toBeVisible();
+        await reportCard.getByRole('button', { name: /^Delete$/i }).click();
+
+        const confirmation = page.getByRole('alertdialog');
+        await expect(confirmation).toBeVisible();
+
+        const deleteResponsePromise = page.waitForResponse(response =>
+            response.url().includes('/api/reports/delete/')
+        );
+        await confirmation.getByRole('button', { name: /^Delete$/i }).click();
+        expect((await deleteResponsePromise).status()).toBe(200);
+        await expect(page.getByText(/Report Deleted Successfully/i)).toBeVisible();
+
+        await page.reload();
+        await expect(page.getByRole('heading', { name: /^Your Reports$/i })).toBeVisible();
+        await expect(reportCard).toHaveCount(0);
+    });
+
 });
 
