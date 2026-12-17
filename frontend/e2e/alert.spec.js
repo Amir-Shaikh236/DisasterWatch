@@ -1,0 +1,148 @@
+/* eslint-disable */
+import { expect, test } from "@playwright/test";
+
+const backendBaseURL = (process.env.VITE_API_URL || "http://localhost:5000").replace(/\/$/, "");
+
+let adminUser;
+let emptyUser;
+let ownerEmail;
+let fixtureRunId;
+
+const fixtureTag = () => `[E2E ${fixtureRunId}]`;
+
+const fixtureAlertTitle = (disasterType, severityGroup = 0) => {
+    const type = disasterType[0].toUpperCase() + disasterType.slice(1);
+    const groupSuffix = severityGroup ? `-${severityGroup}` : "";
+    return `${type} warning${groupSuffix} ${fixtureTag()}`;
+};
+
+const fixtureReportDescription = (disasterType, reportNumber) => `${fixtureTag()} ${disasterType} report submitted by another user. Fixture report ${reportNumber}.`;
+
+const fixtureAlertCards = (page) => page.getByRole("article").filter({ hasText: fixtureTag() });
+
+const alertCard = (page, disasterType, severityGroup = 0) =>
+    page.getByRole("article", {
+        name: fixtureAlertTitle(disasterType, severityGroup),
+        exact: true,
+    });
+
+const alertCardForTitle = (page, title) => page.getByRole("article", { name: title, exact: true });
+
+const applyAlertFilters = async (page, disasterTypes = [], severity = "all") => {
+    await page.getByRole("button", { name: /^Filter(?: \d+)?$/i }).click();
+    const dialog = page.getByRole("dialog");
+
+    // Reset first so each matrix case is independent of the previous filter selection.
+    await dialog.getByRole("button", { name: /^Reset$/i }).click();
+    for (const disasterType of disasterTypes) {
+        await dialog.getByRole("checkbox", { name: new RegExp(`^${disasterType}$`, "i") }).click();
+    }
+
+    if (severity !== "all") {
+        await dialog.getByRole("combobox", { name: /severity/i }).click();
+        await page.getByRole("option", { name: new RegExp(`^${severity}$`, "i") }).click();
+    }
+
+    await dialog.getByRole("button", { name: /Apply Filters/i }).click();
+};
+
+const login = async (page, user) => {
+    const loginResponsePromise = page.waitForResponse(response =>
+        response.url().includes("/api/auth/login")
+    );
+
+    await page.goto("/");
+    await page.getByLabel(/email/i).fill(user.email);
+    await page.getByLabel("Password", { exact: true }).fill(user.password);
+    await page.getByRole("button", { name: "Login", exact: true }).click();
+
+    const loginResponse = await loginResponsePromise;
+    if (loginResponse.status() !== 200) {
+        throw new Error(`E2E login failed: ${loginResponse.status()} ${await loginResponse.text()}`);
+    }
+
+    await expect(page).toHaveURL(/\/dashboard$/);
+};
+
+test.describe.serial("Alert Access and Functionality", () => {
+
+    test.beforeAll(async ({ request }) => {
+        const runSuffix = `${test.info().project.name}.${test.info().workerIndex}.${Date.now()}`;
+        adminUser = {
+            email: `e2e.alert.admin.${runSuffix}@disasterwatch.io`,
+            password: "SecurePassword123!",
+            firstName: "Alert",
+            lastName: "Admin",
+        };
+        emptyUser = {
+            email: `e2e.alert.user.${runSuffix}@disasterwatch.io`,
+            password: "SecurePassword123!",
+            firstName: "Alert",
+            lastName: "User",
+        };
+        ownerEmail = `e2e.alert.owner.${runSuffix}@disasterwatch.io`;
+        fixtureRunId = `${test.info().project.name}-${test.info().workerIndex}-${Date.now()}`;
+
+        const seedResponse = await request.post(`${backendBaseURL}/api/auth/test/seed-report-admin`, {
+            data: {
+                admin: adminUser,
+                ownerEmail,
+                emptyUser,
+                runId: fixtureRunId,
+            },
+            headers: { "x-e2e-bypass-secret": process.env.E2E_BYPASS_SECRET || "e2e-test-bypass" },
+            failOnStatusCode: false,
+        });
+
+        if (seedResponse.status() !== 201) {
+            throw new Error(`Failed to seed alert fixtures: ${seedResponse.status()} ${await seedResponse.text()}`);
+        }
+
+        const seededFixtures = await seedResponse.json();
+        if (seededFixtures.admin?.role !== "admin"
+            || seededFixtures.emptyUser?.role !== "user"
+            || seededFixtures.alerts?.length !== 12
+            || seededFixtures.reports?.length !== 12) {
+            throw new Error("E2E alert fixture setup returned incomplete data");
+        }
+    });
+
+    test.afterAll(async ({ request }) => {
+        const cleanupResponse = await request.post(`${backendBaseURL}/api/auth/test/cleanup-report-admin`, {
+            data: {
+                adminEmail: adminUser.email,
+                ownerEmail,
+                emptyUserEmail: emptyUser.email,
+                runId: fixtureRunId,
+            },
+            headers: { "x-e2e-bypass-secret": process.env.E2E_BYPASS_SECRET || "e2e-test-bypass" },
+            failOnStatusCode: false,
+        });
+
+        if (cleanupResponse.status() !== 200) {
+            throw new Error(`Failed to clean up alert fixtures: ${cleanupResponse.status()} ${await cleanupResponse.text()}`);
+        }
+    });
+
+    test.beforeEach(async ({ page }) => {
+        await page.context().clearCookies();
+        await login(page, adminUser);
+        await page.goto("/alerts");
+    });
+
+    test("renders the seeded alerts and severity summaries", async ({ page }) => {
+        await expect(page.getByRole("heading", { name: /^Alerts$/i })).toBeVisible();
+        await expect(page.getByRole("heading", { name: /Recent Disaster Alerts/i })).toBeVisible();
+
+        const fixtureCards = fixtureAlertCards(page);
+        await expect(fixtureCards).toHaveCount(12);
+        await expect(fixtureCards.filter({ hasText: /Critical Priority/i })).toHaveCount(4);
+        await expect(fixtureCards.filter({ hasText: /High Priority/i })).toHaveCount(4);
+        await expect(fixtureCards.filter({ hasText: /Medium Priority/i })).toHaveCount(4);
+
+        const allAlertCards = page.getByRole("article");
+        const activeAlertCount = await allAlertCards.filter({ hasText: /\bActive\b/ }).count();
+        await expect(page.getByText(`${activeAlertCount} Active`, { exact: true })).toBeVisible();
+    });
+
+});

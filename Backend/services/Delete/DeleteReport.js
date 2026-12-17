@@ -4,6 +4,7 @@ import Reports from "../../models/Reports.js";
 import AppError from "../../utils/AppError.js";
 import { deleteCache } from "../redis/cacheServices.js";
 import { getIO } from "../socket/socket.js";
+import { invalidateKey } from "../../utils/CacheService.js";
 
 export const DeleteProcess = async (id, user) => {
     const report = await Reports.findById(id);
@@ -33,6 +34,11 @@ export const DeleteProcess = async (id, user) => {
     }
 
     await report.deleteOne();
+    const reportCacheKeys = ["reports:admin", `reports:user:${report.submittedBy}`];
+    await Promise.all(reportCacheKeys.flatMap((key) => [
+        deleteCache(key),
+        invalidateKey(key),
+    ]));
     getIO().emit('report:deleted', { reportId: id });
 
 }
