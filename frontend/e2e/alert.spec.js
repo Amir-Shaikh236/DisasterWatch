@@ -162,4 +162,14 @@ test.describe.serial("Alert Access and Functionality", () => {
         await expect(falseAlarmCard.getByText("False Alarm", { exact: true })).toBeVisible();
     });
 
+    test("each disaster-type filter returns only its matching fixture alerts", async ({ page }) => {
+        for (const disasterType of ["earthquake", "flood", "landslide", "wildfire"]) {
+            await applyAlertFilters(page, [disasterType]);
+
+            const matchingCards = fixtureAlertCards(page);
+            await expect(matchingCards).toHaveCount(3);
+            await expect(matchingCards.getByText(disasterType, { exact: true })).toHaveCount(3);
+        }
+    });
+
 });
