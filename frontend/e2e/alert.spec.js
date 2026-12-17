@@ -145,4 +145,21 @@ test.describe.serial("Alert Access and Functionality", () => {
         await expect(page.getByText(`${activeAlertCount} Active`, { exact: true })).toBeVisible();
     });
 
+    test("renders alert details and the supported status badges", async ({ page }) => {
+        const floodCard = alertCard(page, "flood");
+        await expect(floodCard.getByText("Active", { exact: true })).toBeVisible();
+        await expect(floodCard.getByText("90.00%", { exact: true })).toBeVisible();
+        await expect(floodCard.getByText("Reports: 2", { exact: true })).toBeVisible();
+        await expect(floodCard.getByText("Mumbai, India", { exact: true })).toBeVisible();
+        await expect(floodCard.getByRole("progressbar", { name: "Confidence 90.00%" }))
+            .toHaveAttribute("aria-valuenow", "90");
+
+        const resolvedCard = alertCard(page, "earthquake");
+        await expect(resolvedCard.getByText("Resolved", { exact: true })).toBeVisible();
+        await expect(resolvedCard.getByText("Reports: 1", { exact: true })).toBeVisible();
+
+        const falseAlarmCard = alertCard(page, "landslide");
+        await expect(falseAlarmCard.getByText("False Alarm", { exact: true })).toBeVisible();
+    });
+
 });
