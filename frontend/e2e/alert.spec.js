@@ -172,4 +172,18 @@ test.describe.serial("Alert Access and Functionality", () => {
         }
     });
 
+    test("each severity filter returns only its matching fixture alerts", async ({ page }) => {
+        for (const [severity, expectedLabel] of [
+            ["critical", "Critical Priority"],
+            ["high", "High Priority"],
+            ["medium", "Medium Priority"],
+        ]) {
+            await applyAlertFilters(page, [], severity);
+
+            const matchingCards = fixtureAlertCards(page);
+            await expect(matchingCards).toHaveCount(4);
+            await expect(matchingCards.filter({ hasText: expectedLabel })).toHaveCount(4);
+        }
+    });
+
 });
