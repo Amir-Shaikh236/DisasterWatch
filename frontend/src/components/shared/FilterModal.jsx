@@ -36,7 +36,8 @@ export default function FilterModal({ filters = DEFAULT_FITLERS, onApply, onRese
         onReset?.();
     };
 
-    const ActiveFilters = localfilter.disasterType.length + (localfilter.severity !== "all" ? 1 : 0)
+    // The badge reflects applied filters, not draft selections inside the open dialog.
+    const ActiveFilters = filters.disasterType.length + (filters.severity !== "all" ? 1 : 0)
 
     return (
         <Dialog open={open} onOpenChange={(value) => { setOpen(value); if (value) { setLocalFilters(filters); } }} >

@@ -86,6 +86,8 @@ export const seedReportAdminFixtures = async (req, res, next) => {
             "high", "high", "high", "high",
             "medium", "medium", "medium", "medium",
         ];
+        // Cycle through every persisted status so alert cards cover all status badges.
+        const alertStatuses = ["Active", "Resolved", "false_alarm"];
         const locations = disasterTypes.map((_, index) => ({
             type: "Point",
             coordinates: [73.8 + index * 0.01, 18.4 + index * 0.01],
@@ -108,7 +110,7 @@ export const seedReportAdminFixtures = async (req, res, next) => {
             severity: severities[index],
             confidence: index % 4 === 0 ? 0.9 : 0.8,
             location: report.location,
-            status: "Active",
+            status: alertStatuses[index % alertStatuses.length],
             reportId: report._id,
             alertBy: adminUser._id,
             source: "report",

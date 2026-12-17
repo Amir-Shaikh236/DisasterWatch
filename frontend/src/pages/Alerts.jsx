@@ -89,6 +89,8 @@ export default function Alerts() {
         return matchesDisasterTypes && matchesSeverity
     });
 
+    const activeAlertCount = alerts.filter((alert) => alert.status === "Active").length;
+
     const AlertState = [
         {
             name: "Total Alerts",
@@ -116,7 +118,9 @@ export default function Alerts() {
 
         {
             name: "Average Confidence",
-            length: `${(filteredAlerts.reduce((total, alert) => total + alert.confidence, 0) / alerts.length).toFixed(1)}%`,
+            length: `${((filteredAlerts.length
+                ? filteredAlerts.reduce((total, alert) => total + alert.confidence, 0) / filteredAlerts.length
+                : 0) * 100).toFixed(1)}%`,
             icon: Eye,
             iconClass: "text-emerald-300"
         },
@@ -134,6 +138,11 @@ export default function Alerts() {
 
                 <div className="h-1.5 overflow-hidden rounded-full bg-muted">
                     <div
+                        role="progressbar"
+                        aria-label={`Confidence ${value}%`}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={Number(value)}
                         className={`h-full rounded-full transition-all duration-500 ${tone}`}
                         style={{ width: `${value}%` }}
                     />
@@ -189,7 +198,7 @@ export default function Alerts() {
                     const Icon = item.icon;
 
                     return (
-                        <Card key={item.name} className="cursor-pointer border-border bg-card shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md">
+                        <Card key={item.name} role="group" aria-label={item.name} className="cursor-pointer border-border bg-card shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md">
                             <CardContent onClick={() => setFilters({ disasterType: [], severity: item.severity })} className="flex items-center justify-between px-6 py-1">
                                 <div>
                                     <p className="text-sm font-medium text-muted-foreground"> {item.name} </p>
@@ -212,7 +221,7 @@ export default function Alerts() {
                     <p className="text-sm text-muted-foreground"> Latest reports requiring attention </p>
                 </div>
 
-                <Badge variant="outline" className="self-start sm:self-auto border-primary/25 bg-primary/10 text-primary"> {alerts.length} Active </Badge>
+                <Badge variant="outline" className="self-start sm:self-auto border-primary/25 bg-primary/10 text-primary"> {activeAlertCount} Active </Badge>
             </div>
 
             <Separator className="mt-4 mb-4" />
@@ -229,7 +238,7 @@ export default function Alerts() {
 
                     return (
 
-                        <Card key={data._id} className="group overflow-hidden border-border/70 bg-card p-0 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-primary/40 hover:shadow-xl hover:shadow-primary/5">
+                        <Card key={data._id} role="article" aria-label={data.title} className="group overflow-hidden border-border/70 bg-card p-0 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-primary/40 hover:shadow-xl hover:shadow-primary/5">
                             <div className="relative h-44 overflow-hidden cursor-pointer">
                                 {imageUrl ? (
                                     <img src={imageUrl} alt={data.title || "Alert Image"} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]" />
