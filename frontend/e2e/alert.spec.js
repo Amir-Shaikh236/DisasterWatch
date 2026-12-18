@@ -241,4 +241,20 @@ test.describe.serial("Alert Access and Functionality", () => {
         await expect(fixtureAlertCards(page)).toHaveCount(3);
     });
 
+    test("Reset clears selections even before filters are applied", async ({ page }) => {
+        await page.getByRole("button", { name: /^Filter$/i }).click();
+        const dialog = page.getByRole("dialog");
+        await dialog.getByRole("checkbox", { name: /^wildfire$/i }).click();
+        await dialog.getByRole("combobox", { name: /severity/i }).click();
+        await page.getByRole("option", { name: /^medium$/i }).click();
+
+        await dialog.getByRole("button", { name: /^Reset$/i }).click();
+        await expect(dialog.getByRole("checkbox", { name: /^wildfire$/i })).not.toBeChecked();
+        await expect(dialog.getByRole("combobox", { name: /severity/i })).toHaveText(/all/i);
+        await dialog.getByRole("button", { name: /Apply Filters/i }).click();
+
+        await expect(page.getByRole("button", { name: /^Filter$/i })).toBeVisible();
+        await expect(fixtureAlertCards(page)).toHaveCount(12);
+    });
+
 });
