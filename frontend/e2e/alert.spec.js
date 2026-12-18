@@ -210,4 +210,20 @@ test.describe.serial("Alert Access and Functionality", () => {
         }
     });
 
+    test("multiple disaster types can be combined with a severity", async ({ page }) => {
+        await applyAlertFilters(page, ["flood", "earthquake"], "high");
+
+        const matchingCards = fixtureAlertCards(page);
+        await expect(matchingCards).toHaveCount(2);
+        await expect(matchingCards.filter({ hasText: /High Priority/i })).toHaveCount(2);
+        await expect(page.getByRole("heading", {
+            name: fixtureAlertTitle("flood", 1),
+            exact: true,
+        })).toBeVisible();
+        await expect(page.getByRole("heading", {
+            name: fixtureAlertTitle("earthquake", 1),
+            exact: true,
+        })).toBeVisible();
+    });
+
 });
