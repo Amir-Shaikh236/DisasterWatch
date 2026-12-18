@@ -186,4 +186,28 @@ test.describe.serial("Alert Access and Functionality", () => {
         }
     });
 
+    test("every disaster-type and severity combination returns its matching fixture alert", async ({ page }) => {
+        test.setTimeout(120_000);
+
+        // Fixtures repeat the four disaster types once per severity group, so each pair matches one alert.
+        const severityGroups = [
+            ["critical", 0],
+            ["high", 1],
+            ["medium", 2],
+        ];
+
+        for (const disasterType of ["earthquake", "flood", "landslide", "wildfire"]) {
+            for (const [severity, group] of severityGroups) {
+                await applyAlertFilters(page, [disasterType], severity);
+
+                const matchingCards = fixtureAlertCards(page);
+                await expect(matchingCards).toHaveCount(1);
+                await expect(page.getByRole("heading", {
+                    name: fixtureAlertTitle(disasterType, group),
+                    exact: true,
+                })).toBeVisible();
+            }
+        }
+    });
+
 });
