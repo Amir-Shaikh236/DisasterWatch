@@ -226,4 +226,19 @@ test.describe.serial("Alert Access and Functionality", () => {
         })).toBeVisible();
     });
 
+    test("filter count and results remain unchanged when an unapplied selection is dismissed", async ({ page }) => {
+        await applyAlertFilters(page, ["flood"]);
+        await expect(page.getByRole("button", { name: /Filter 1/i })).toBeVisible();
+        await expect(fixtureAlertCards(page)).toHaveCount(3);
+
+        await page.getByRole("button", { name: /Filter 1/i }).click();
+        const dialog = page.getByRole("dialog");
+        await dialog.getByRole("checkbox", { name: /^earthquake$/i }).click();
+        await page.keyboard.press("Escape");
+
+        await expect(dialog).not.toBeVisible();
+        await expect(page.getByRole("button", { name: /Filter 1/i })).toBeVisible();
+        await expect(fixtureAlertCards(page)).toHaveCount(3);
+    });
+
 });
