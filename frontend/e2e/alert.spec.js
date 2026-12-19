@@ -296,5 +296,26 @@ test.describe.serial("Alert Access and Functionality", () => {
         }
     });
 
+    test("an alert API failure does not crash the page", async ({ browser }) => {
+        const errorPage = await browser.newPage();
+        await errorPage.route("**/api/alerts/getAlerts", route =>
+            route.fulfill({
+                status: 503,
+                contentType: "application/json",
+                body: JSON.stringify({ message: "Alert service unavailable" }),
+            })
+        );
+
+        try {
+            await login(errorPage, adminUser);
+            await errorPage.getByRole("link", { name: "ALERTS" }).click();
+
+            await expect(errorPage.getByRole("heading", { name: /^Alerts$/i })).toBeVisible();
+            await expect(errorPage.getByRole("heading", { name: /Recent Disaster Alerts/i })).toBeVisible();
+            await expect(errorPage.getByRole("button", { name: /^Delete / })).toHaveCount(0);
+        } finally {
+            await errorPage.close();
+        }
+    });
 
 });
