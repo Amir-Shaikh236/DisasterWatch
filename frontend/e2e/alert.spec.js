@@ -318,4 +318,28 @@ test.describe.serial("Alert Access and Functionality", () => {
         }
     });
 
+    test("filters by disaster type and severity, then resets the filters", async ({ page }) => {
+        const fixtureCards = fixtureAlertCards(page);
+        await expect(fixtureCards).toHaveCount(12);
+
+        await page.getByRole("button", { name: /^Filter$/i }).click();
+        const filterDialog = page.getByRole("dialog");
+        await filterDialog.getByRole("checkbox", { name: /flood/i }).click();
+        await filterDialog.getByRole("combobox", { name: /severity/i }).click();
+        await page.getByRole("option", { name: /^critical$/i }).click();
+        await filterDialog.getByRole("button", { name: /Apply Filters/i }).click();
+
+        await expect(page.getByRole("button", { name: /Filter 2/i })).toBeVisible();
+        await expect(fixtureCards).toHaveCount(1);
+        await expect(page.getByRole("heading", { name: fixtureAlertTitle("flood"), exact: true })).toBeVisible();
+
+        await page.getByRole("button", { name: /Filter 2/i }).click();
+        const resetDialog = page.getByRole("dialog");
+        await resetDialog.getByRole("button", { name: /^Reset$/i }).click();
+        await resetDialog.getByRole("button", { name: /Apply Filters/i }).click();
+
+        await expect(page.getByRole("button", { name: /^Filter$/i })).toBeVisible();
+        await expect(fixtureCards).toHaveCount(12);
+    });
+
 });
