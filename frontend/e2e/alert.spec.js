@@ -274,4 +274,27 @@ test.describe.serial("Alert Access and Functionality", () => {
         await expect(fixtureAlertCards(page)).toHaveCount(12);
     });
 
+    test("an empty alert response leaves the page usable with a zero confidence average", async ({ browser }) => {
+        // Intercept before login because the app fetches alerts as soon as authentication succeeds.
+        const emptyPage = await browser.newPage();
+        await emptyPage.route("**/api/alerts/getAlerts", route =>
+            route.fulfill({ status: 200, contentType: "application/json", body: "[]" })
+        );
+
+        try {
+            await login(emptyPage, adminUser);
+            await emptyPage.getByRole("link", { name: "ALERTS" }).click();
+
+            await expect(emptyPage.getByRole("heading", { name: /^Alerts$/i })).toBeVisible();
+            await expect(emptyPage.getByRole("heading", { name: /Recent Disaster Alerts/i })).toBeVisible();
+            await expect(emptyPage.getByRole("button", { name: /^Delete / })).toHaveCount(0);
+
+            const confidenceSummary = emptyPage.getByRole("group", { name: "Average Confidence" });
+            await expect(confidenceSummary.getByText("0.0%", { exact: true })).toBeVisible();
+        } finally {
+            await emptyPage.close();
+        }
+    });
+
+
 });
