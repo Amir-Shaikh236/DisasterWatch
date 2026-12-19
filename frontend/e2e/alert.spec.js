@@ -257,4 +257,21 @@ test.describe.serial("Alert Access and Functionality", () => {
         await expect(fixtureAlertCards(page)).toHaveCount(12);
     });
 
+    test("Total Alerts clears filters selected in the filter dialog", async ({ page }) => {
+        await applyAlertFilters(page, ["flood"], "critical");
+        await expect(fixtureAlertCards(page)).toHaveCount(1);
+
+        await page.getByText("Total Alerts", { exact: true }).click();
+        const filterButton = page.getByRole("button", { name: /^Filter(?: \d+)?$/i });
+        await filterButton.click();
+
+        const dialog = page.getByRole("dialog");
+        await expect(dialog.getByRole("checkbox", { name: /^flood$/i })).not.toBeChecked();
+        await expect(dialog.getByRole("combobox", { name: /severity/i })).toHaveText(/all/i);
+        await dialog.getByRole("button", { name: /Apply Filters/i }).click();
+
+        await expect(page.getByRole("button", { name: /^Filter$/i })).toBeVisible();
+        await expect(fixtureAlertCards(page)).toHaveCount(12);
+    });
+
 });
