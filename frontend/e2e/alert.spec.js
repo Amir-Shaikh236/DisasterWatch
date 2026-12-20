@@ -342,4 +342,19 @@ test.describe.serial("Alert Access and Functionality", () => {
         await expect(fixtureCards).toHaveCount(12);
     });
 
+    test("summary cards filter the alert list by severity", async ({ page }) => {
+        const fixtureCards = fixtureAlertCards(page);
+        await expect(fixtureCards).toHaveCount(12);
+
+        await page.getByText("Critical Alerts", { exact: true }).click();
+        await expect(fixtureCards).toHaveCount(4);
+        await expect(fixtureCards.filter({ hasText: /Critical Priority/i })).toHaveCount(4);
+        await expect(fixtureCards.filter({ hasText: /High Priority|Medium Priority/i })).toHaveCount(0);
+
+        await page.getByText("High Priority Alerts", { exact: true }).click();
+        await expect(fixtureCards).toHaveCount(4);
+        await expect(fixtureCards.filter({ hasText: /High Priority/i })).toHaveCount(4);
+        await expect(fixtureCards.filter({ hasText: /Critical Priority|Medium Priority/i })).toHaveCount(0);
+    });
+
 });
