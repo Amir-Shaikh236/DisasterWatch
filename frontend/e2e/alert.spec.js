@@ -386,4 +386,19 @@ test.describe.serial("Alert Access and Functionality", () => {
         await assertAverageConfidence(4);
     });
 
+    test("regular users can view alerts but cannot delete them", async ({ browser }) => {
+        const userPage = await browser.newPage();
+
+        try {
+            await login(userPage, emptyUser);
+            await userPage.goto("/alerts");
+
+            await expect(userPage.getByRole("heading", { name: /^Alerts$/i })).toBeVisible();
+            await expect(userPage.getByRole("article").filter({ hasText: fixtureTag() })).toHaveCount(12);
+            await expect(userPage.getByRole("button", { name: /^Delete / })).toHaveCount(0);
+        } finally {
+            await userPage.close();
+        }
+    });
+
 });
