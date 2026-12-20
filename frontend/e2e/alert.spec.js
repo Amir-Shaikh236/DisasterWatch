@@ -401,4 +401,26 @@ test.describe.serial("Alert Access and Functionality", () => {
         }
     });
 
+    test("admin can confirm deleting an alert", async ({ page }) => {
+        const title = fixtureAlertTitle("flood");
+        const alertCard = alertCardForTitle(page, title);
+        await expect(alertCard).toBeVisible();
+        await alertCard.getByRole("button", { name: `Delete ${title}` }).click();
+
+        const confirmation = page.getByRole("alertdialog");
+        await expect(confirmation).toBeVisible();
+        await expect(confirmation.getByText(/This action cannot be undone\./))
+            .toBeVisible();
+
+        const deleteResponsePromise = page.waitForResponse(response =>
+            response.request().method() === "DELETE"
+            && response.url().includes("/api/alerts/delete/")
+        );
+        await confirmation.getByRole("button", { name: /^Delete$/i }).click();
+
+        expect((await deleteResponsePromise).status()).toBe(200);
+        await expect(page.getByText(/Alert Deleted Successfully/i)).toBeVisible();
+        await expect(alertCard).toHaveCount(0);
+    });
+
 });
