@@ -357,4 +357,33 @@ test.describe.serial("Alert Access and Functionality", () => {
         await expect(fixtureCards.filter({ hasText: /Critical Priority|Medium Priority/i })).toHaveCount(0);
     });
 
+    test("average confidence reflects the alerts currently shown", async ({ page }) => {
+        const getVisibleAlertConfidence = async () => {
+            const alertCards = page.getByRole("article");
+            const count = await alertCards.count();
+            const values = [];
+
+            for (let index = 0; index < count; index++) {
+                const value = await alertCards.nth(index).getByRole("progressbar").getAttribute("aria-valuenow");
+                values.push(Number(value));
+            }
+
+            return values;
+        };
+
+        const assertAverageConfidence = async (fixtureCount) => {
+            // Wait for the async alert fetch (or filter update) before reading card values.
+            await expect(fixtureAlertCards(page)).toHaveCount(fixtureCount);
+            const values = await getVisibleAlertConfidence();
+            expect(values.length).toBeGreaterThan(0);
+            const expected = `${(values.reduce((sum, value) => sum + value, 0) / values.length).toFixed(1)}%`;
+            const summary = page.getByRole("group", { name: "Average Confidence" });
+            await expect(summary.getByText(expected, { exact: true })).toBeVisible();
+        };
+
+        await assertAverageConfidence(12);
+        await page.getByText("Critical Alerts", { exact: true }).click();
+        await assertAverageConfidence(4);
+    });
+
 });
