@@ -527,4 +527,30 @@ test.describe.serial("Alert Access and Functionality", () => {
         }
     });
 
+    test("deleted alert stays absent after a fresh admin login", async ({ page, browser }) => {
+        const title = fixtureAlertTitle("wildfire");
+        const alertCard = alertCardForTitle(page, title);
+        await expect(alertCard).toBeVisible();
+        await alertCard.getByRole("button", { name: `Delete ${title}` }).click();
+
+        const confirmation = page.getByRole("alertdialog");
+        const deleteResponsePromise = page.waitForResponse(response =>
+            response.request().method() === "DELETE"
+            && response.url().includes("/api/alerts/delete/")
+        );
+        await confirmation.getByRole("button", { name: /^Delete$/i }).click();
+        expect((await deleteResponsePromise).status()).toBe(200);
+
+        const observerPage = await browser.newPage();
+        try {
+            await login(observerPage, adminUser);
+            await observerPage.goto("/alerts");
+
+            await expect(observerPage.getByRole("heading", { name: /^Alerts$/i })).toBeVisible();
+            await expect(observerPage.getByRole("heading", { name: title, exact: true })).toHaveCount(0);
+        } finally {
+            await observerPage.close();
+        }
+    });
+
 });
