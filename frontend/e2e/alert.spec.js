@@ -454,4 +454,26 @@ test.describe.serial("Alert Access and Functionality", () => {
         await expect(alertCard).toBeVisible();
     });
 
+    test("canceling alert deletion sends no request and leaves the alert visible", async ({ page }) => {
+        let deleteRequests = 0;
+        page.on("request", request => {
+            if (request.method() === "DELETE" && request.url().includes("/api/alerts/delete/")) {
+                deleteRequests++;
+            }
+        });
+
+        const title = fixtureAlertTitle("flood", 1);
+        const alertCard = alertCardForTitle(page, title);
+        await expect(alertCard).toBeVisible();
+        await alertCard.getByRole("button", { name: `Delete ${title}` }).click();
+
+        const confirmation = page.getByRole("alertdialog");
+        await expect(confirmation).toBeVisible();
+        await confirmation.getByRole("button", { name: /^Cancel$/i }).click();
+
+        await expect(confirmation).not.toBeVisible();
+        await expect(alertCard).toBeVisible();
+        expect(deleteRequests).toBe(0);
+    });
+
 });
