@@ -476,4 +476,29 @@ test.describe.serial("Alert Access and Functionality", () => {
         expect(deleteRequests).toBe(0);
     });
 
+    test("repeated confirmation clicks send one alert deletion request", async ({ page }) => {
+        let deleteRequests = 0;
+        page.on("request", request => {
+            if (request.method() === "DELETE" && request.url().includes("/api/alerts/delete/")) {
+                deleteRequests++;
+            }
+        });
+
+        const title = fixtureAlertTitle("earthquake", 1);
+        const alertCard = alertCardForTitle(page, title);
+        await expect(alertCard).toBeVisible();
+        await alertCard.getByRole("button", { name: `Delete ${title}` }).click();
+
+        const confirmation = page.getByRole("alertdialog");
+        const deleteResponsePromise = page.waitForResponse(response =>
+            response.request().method() === "DELETE"
+            && response.url().includes("/api/alerts/delete/")
+        );
+        await confirmation.getByRole("button", { name: /^Delete$/i }).dblclick();
+
+        expect((await deleteResponsePromise).status()).toBe(200);
+        await expect(page.getByText(/Alert Deleted Successfully/i)).toBeVisible();
+        expect(deleteRequests).toBe(1);
+    });
+
 });
