@@ -423,4 +423,35 @@ test.describe.serial("Alert Access and Functionality", () => {
         await expect(alertCard).toHaveCount(0);
     });
 
+    test("a failed alert deletion keeps the alert and confirmation available", async ({ page }) => {
+        const title = fixtureAlertTitle("flood", 2);
+        const alertCard = alertCardForTitle(page, title);
+        await expect(alertCard).toBeVisible();
+        await alertCard.getByRole("button", { name: `Delete ${title}` }).click();
+
+        await page.route("**/api/alerts/delete/**", route =>
+            route.fulfill({
+                status: 500,
+                contentType: "application/json",
+                body: JSON.stringify({ message: "Delete failed" }),
+            })
+        );
+
+        const confirmation = page.getByRole("alertdialog");
+        const deleteResponsePromise = page.waitForResponse(response =>
+            response.request().method() === "DELETE"
+            && response.url().includes("/api/alerts/delete/")
+        );
+        await confirmation.getByRole("button", { name: /^Delete$/i }).click();
+
+        expect((await deleteResponsePromise).status()).toBe(500);
+        await expect(confirmation).toBeVisible();
+        await expect(confirmation.getByRole("button", { name: /^Delete$/i })).toBeEnabled();
+
+        // The confirmation dialog is modal, so close it before asserting the card underneath.
+        await confirmation.getByRole("button", { name: /^Cancel$/i }).click();
+        await expect(confirmation).not.toBeVisible();
+        await expect(alertCard).toBeVisible();
+    });
+
 });
