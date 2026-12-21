@@ -501,4 +501,30 @@ test.describe.serial("Alert Access and Functionality", () => {
         expect(deleteRequests).toBe(1);
     });
 
+    test("deleting an alert also deletes its linked report", async ({ page, browser }) => {
+        const title = fixtureAlertTitle("landslide");
+        const reportDescription = fixtureReportDescription("landslide", 3);
+        const alertCard = alertCardForTitle(page, title);
+        await expect(alertCard).toBeVisible();
+        await alertCard.getByRole("button", { name: `Delete ${title}` }).click();
+
+        const confirmation = page.getByRole("alertdialog");
+        const deleteResponsePromise = page.waitForResponse(response =>
+            response.request().method() === "DELETE"
+            && response.url().includes("/api/alerts/delete/")
+        );
+        await confirmation.getByRole("button", { name: /^Delete$/i }).click();
+        expect((await deleteResponsePromise).status()).toBe(200);
+
+        const observerPage = await browser.newPage();
+        try {
+            await login(observerPage, adminUser);
+            await observerPage.goto("/reports");
+
+            await expect(observerPage.getByText(reportDescription, { exact: true })).toHaveCount(0);
+        } finally {
+            await observerPage.close();
+        }
+    });
+
 });
